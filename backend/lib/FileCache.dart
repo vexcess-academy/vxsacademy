@@ -29,7 +29,7 @@ class FileCache {
         for (String path in readTimestamps.keys) {
             if (readTimestamps[path]! < oldestTime) {
                 oldestPath = path;
-                oldestTime = oldestTime;
+                oldestTime = readTimestamps[path]!;
             }
         }
 

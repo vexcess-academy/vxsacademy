@@ -3,26 +3,28 @@ import 'dart:typed_data';
 import 'package:path/path.dart' as Path;
 import 'dart:convert';
 
-Future<IO.File?> openFile(String path, {bool elevatedPermissions=false}) async {
-    final absProjectPath = Path.normalize(IO.Directory.current.absolute.path);
-    
-    final file = IO.File(path);
-    String absFilePath = Path.normalize(file.absolute.path);
-    print("Reading: $absFilePath");
+// make sure all items end with a slash
+const whitelist = [
+    "/frontend/main/",
+    "/frontend/sandbox/",
+    "/frontend/build/",
+    "/lib/",
+];
 
-    final whitelist = [
-        "/frontend/main/",
-        "/frontend/sandbox/",
-        "/frontend/build/",
-        "/lib/",
-    ];
+IO.File? resolveProjectFile(String path, {bool elevatedPermissions=false}) {
+    String absProjectPath = Path.normalize(IO.Directory.current.absolute.path);
+    absProjectPath = absProjectPath.endsWith("/") ? absProjectPath : "${absProjectPath}/";
+
+    final file = IO.File(path);
+    final absFilePath = Path.normalize(file.absolute.path);
+    print("Reading: $absFilePath");
 
     if (absFilePath.startsWith(absProjectPath)) {
         bool approved = false;
         if (elevatedPermissions) {
             approved = true;
         } else {
-            final subFilePath = absFilePath.substring(absProjectPath.length);
+            final subFilePath = absFilePath.substring(absProjectPath.length - 1); // remove the trailing slash
             for (String pattern in whitelist) {
                 if (subFilePath.startsWith(pattern)) {
                     approved = true;
@@ -43,46 +45,15 @@ Future<IO.File?> openFile(String path, {bool elevatedPermissions=false}) async {
     return null;
 }
 
+Future<IO.File?> openFile(String path, {bool elevatedPermissions=false}) async {
+    return resolveProjectFile(path, elevatedPermissions: elevatedPermissions);
+}
+
 Future<Uint8List?> readFile(String path, {bool elevatedPermissions=false}) async {
-    final absProjectPath = Path.normalize(IO.Directory.current.absolute.path);
-    
-    final file = IO.File(path);
-    String absFilePath = Path.normalize(file.absolute.path);
-    print("Reading: $absFilePath");
-
-    final whitelist = [
-        "/frontend/main/",
-        "/frontend/sandbox/",
-        "/frontend/build/",
-        "/lib/",
-    ];
-
-    if (absFilePath.startsWith(absProjectPath)) {
-        bool approved = false;
-        if (elevatedPermissions) {
-            approved = true;
-        } else {
-            final subFilePath = absFilePath.substring(absProjectPath.length);
-            for (String pattern in whitelist) {
-                if (subFilePath.startsWith(pattern)) {
-                    approved = true;
-                    break;
-                }
-            }
-        }
-        
-        if (approved) {
-            if (file.existsSync()) {
-                return await file.readAsBytesSync();
-            }
-            return null;
-        }
-        
-        print("Permission denied while reading ${absFilePath}");
-        return null;
+    final file = resolveProjectFile(path, elevatedPermissions: elevatedPermissions);
+    if (file != null && file.existsSync()) {
+        return file.readAsBytesSync();
     }
-
-    print("Refused to read file outside of project directory");
     return null;
 }
 

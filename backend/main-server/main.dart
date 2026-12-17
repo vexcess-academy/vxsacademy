@@ -4,6 +4,7 @@ import 'dart:io' as IO;
 // for json
 import 'dart:convert';
 
+import 'dart:async';
 import 'dart:math' as Math;
 
 import 'package:path/path.dart' as Path;
@@ -346,7 +347,7 @@ void main() async {
     });
 
     // update browse projects every 10 minutes
-    Future.delayed(Duration(minutes: 10), () {
+    Timer.periodic(Duration(minutes: 10), (Timer _) {
         vxsHotlist.updatePrograms().then((void _) {
             vxsHotlist.updateLists();
         });

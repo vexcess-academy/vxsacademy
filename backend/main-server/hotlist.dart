@@ -210,6 +210,24 @@ class Hotlist {
     Future<void> updatePrograms() async {
         await updatePrograms_(this);
     }
+
+    void addProgram(Map<String, dynamic> program) {
+        allPrograms.add({
+            "id": program["id"],
+            "type": program["type"],
+            "title": program["title"],
+            "likeCount": program["likeCount"] ?? 0,
+            "forkCount": program["forkCount"] ?? 0,
+            "created": program["created"],
+            "author": program["author"],
+        });
+        updateLists();
+    }
+
+    void removeProgram(String id) {
+        allPrograms.removeWhere((program) => program["id"] == id);
+        updateLists();
+    }
 }
 
 late Hotlist kaHotlist;
@@ -346,7 +364,6 @@ void initLists(Mongo.Db db) {
                     "forkCount": 1,
                     "created": 1,
                     "author": 1,
-                    "code": 1,
                     "_id": 0
                 }
             );
