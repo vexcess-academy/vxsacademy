@@ -18,7 +18,6 @@ secrets.dart
 server.cert
 server.csr
 server.key
-analytics-data.json
 
 # ignore WSL metadata files
 *.Identifier
