@@ -1,0 +1,22 @@
+{
+    "version": "0.1.1",
+    "url": "https://vxsacademy.org",
+    "vouches": [
+        {
+            "url": "https://kap-archive.bhavjit.com",
+            "vouched_at": "2026-12-01"
+        },
+        {
+            "url": "https://kestron.software",
+            "vouched_at": "2026-12-01"
+        },
+        {
+            "url": "https://www.kyle.ro",
+            "vouched_at": "2026-12-01"
+        },
+        {
+            "url": "https://eliasmurcray.me",
+            "vouched_at": "2026-12-01"
+        }
+    ]
+}

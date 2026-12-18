@@ -23,6 +23,7 @@ var fileCache = new FileCache(
     {
         "main": "./frontend/main/page-template.html",
         "main-minimal": "./frontend/main/page-template-minimal.html",
+        "human": "./frontend/main/human.json",
         // "computer-programming": "./frontend/main/pages/computer-programming/computer-programming.html",
         // "program": "./frontend/main/pages/computer-programming/program.html",
         // "program-fullscreen": "./frontend/main/pages/computer-programming/program-fullscreen.html",
@@ -130,6 +131,14 @@ final Map<String, dynamic> routeTree = {
         // main path
         out.headers.add('Content-Type', 'text/plain');
         out.write("Pong!");
+        out.close();
+    },
+    "/human.json": (AP path, AO out, AD data) async {
+        // human.json path
+        out.headers.add('Content-Type', 'application/json');
+        out.headers.add('Access-Control-Allow-Origin', '*');
+        String humanjson = (await fileCache.get("human"))!;
+        out.add(utf8.encode(humanjson));
         out.close();
     },
     "/login": (AP path, AO out, AD data) async {
