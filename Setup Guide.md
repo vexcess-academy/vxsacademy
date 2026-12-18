@@ -70,7 +70,21 @@ to check if mongodb is running.
 Although not strictly necessary it makes your life easier to have a GUI instead of doing everything from the command line interface. Just go to [https://www.mongodb.com/try/download/compass](https://www.mongodb.com/try/download/compass) and download the version for your system. Again I'm using the Ubuntu version. For me it downloaded a .deb package and I can just double click it to install it.
 
 ## Configuring a database
-Next create a database called `vxsacademy` and create 4 collections in that database named `programs`, `salts`, `discussions`, and `users`. This is very easy from the MongoDB Compass app. If you happen to have data for each collection you can then click the "Import Data" button to easily import the data into the basebase from a JSON file.
+Next create a database called `vxsacademy` and create collections in that database named `programs`, `salts`, `discussions`, `users`, `ka_programs`, and `ka_users`. This is very easy from the MongoDB Compass app. If you happen to have data for each collection you can then click the "Import Data" button to easily import the data into the basebase from a JSON file.
+
+### Khan Academy archive (SQLite → MongoDB)
+
+To import archived Khan Academy programs and users from a local `database.sqlite` dump into `ka_programs` and `ka_users`:
+
+```bash
+dart run utils/migrate-ka-sqlite.dart --sqlite database.sqlite
+```
+
+Optional: `--batch-size 500` (programs per batch; default 500).
+
+Each run upserts `ka_users` from distinct authors on SQLite `programs` rows, then upserts all programs into `ka_programs`.
+
+After migration, the main server loads KA browse lists from `ka_programs` and serves program JSON from MongoDB, with live Khan Academy GraphQL as fallback when a program is missing.
 
 ## MongoDB Auth
 If you are not running the database behind a firewall make sure to enable authentication. To do this first connect to the database using mongosh

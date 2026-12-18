@@ -15,6 +15,7 @@
     let thumbnailImage;
     let authorLink;
 
+    // svelte-ignore state_referenced_locally
     let imgType = type === "webpage" ? "html" : type;
 
     onMount(() => {
@@ -25,16 +26,19 @@
         img.dataset.failed = "false";
         img.css("display: none");
         if (isKA) {
-            img.attr("src", `https://www.khanacademy.org/computer-programming/i/${id.slice(3)}/latest.png`);
             Q$(authorLink).attr("href", "https://www.khanacademy.org/profile/" + author.id);
-        } else {
-            img.attr("src", `/CDN/programs/${id}.jpg`);
         }
+        img.attr("src", `/CDN/programs/${id}.jpg`);
         img.on("error", () => {
-            if (img.dataset.failed === "false") {
+            if (img.dataset.failed === "false" && isKA) {
+                img.dataset.failed = "cdn";
+                img.src = `https://www.khanacademy.org/computer-programming/i/${id.slice(3)}/latest.png`;
+                return;
+            }
+            if (img.dataset.failed !== "true") {
+                img.dataset.failed = "true";
                 img.src = "/CDN/images/404_image.jpg";
             }
-            img.dataset.failed = "true";
         }).on("load", () => {
             loadIconManager.delete(loadIcon);
             img.css("display: inline");

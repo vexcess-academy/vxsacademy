@@ -12,7 +12,7 @@ import '../lib/file-io.dart';
 import '../lib/utils.dart';
 import 'main.dart';
 
-import 'main.dart' show programs;
+import 'main.dart' show programs, kaPrograms;
 
 Map<String, dynamic> shallowClone(Map<String, dynamic> m) {
     Map<String, dynamic> newMap = {};
@@ -62,24 +62,22 @@ void routeFn_CDN(AP path, AO out, AD data) async {
             }
 
             if (programData != null) {
-                if (!isKAProgram) {
-                    Map<String, dynamic> clonedProgram = shallowClone(programData);
+                Map<String, dynamic> clonedProgram = shallowClone(programData);
 
-                    // update user specific data on program
-                    if (data["userData"] != null && clonedProgram["likes"].contains(data["userData"].id)) {
-                        clonedProgram["hasLiked"] = true;
-                    }
-
-                    // hide sensitive data from front end
-                    clonedProgram.remove("likes");
-
-                    dynamic thumbnail = clonedProgram["thumbnail"];
-                    if (thumbnail != null && thumbnail is Mongo.BsonBinary) {
-                        clonedProgram["thumbnail"] = base64.encode(clonedProgram["thumbnail"].byteList);
-                    }
-
-                    programData = clonedProgram;
+                // update user specific data on program
+                if (!isKAProgram && data["userData"] != null && clonedProgram["likes"].contains(data["userData"].id)) {
+                    clonedProgram["hasLiked"] = true;
                 }
+
+                // hide sensitive data from front end
+                clonedProgram.remove("likes");
+
+                dynamic thumbnail = clonedProgram["thumbnail"];
+                if (thumbnail != null && thumbnail is Mongo.BsonBinary) {
+                    clonedProgram["thumbnail"] = base64.encode(clonedProgram["thumbnail"].byteList);
+                }
+
+                programData = clonedProgram;
                 if (programData.containsKey("_id")) {
                     programData.remove("_id");
                 }
@@ -87,7 +85,9 @@ void routeFn_CDN(AP path, AO out, AD data) async {
             }
         } else if (fetchPath.endsWith(".jpg")) {
             final id = fetchPath.substring("./programs/".length, fetchPath.length - ".jpg".length);
-            var programData = await programs.findOne({ "id": id });
+            final isKAProgram = id.startsWith("KA_") && id.length != 14;
+            final collection = isKAProgram ? kaPrograms : programs;
+            var programData = await collection.findOne({ "id": id });
             if (programData != null && programData["thumbnail"] != null) {
                 Mongo.BsonBinary thumbnail = programData["thumbnail"];
                 dataOut = thumbnail.byteList;

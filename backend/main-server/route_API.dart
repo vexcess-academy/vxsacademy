@@ -1211,20 +1211,29 @@ final routeTree_API = {
 
             // search programs
             final startTime = DateTime.now().millisecondsSinceEpoch;
-            for (final program in vxsHotlist.allPrograms) {
-                String title = (program["title"] as String).toLowerCase();
-                String authorUsername = (program["author"]["username"] as String).toLowerCase();
-                String authorNickname = (program["author"]["nickname"] as String).toLowerCase();
-                String id = program["id"] as String;
-                if (title.contains(q) || authorUsername.contains(q) || authorNickname.contains(q)) {
-                    // expensive and dirty way to hide data from front end. refine this later
-                    Map<String, dynamic> clone = json.decode(json.encode(program));
-                    clone.remove("likes");
-                    clone.remove("files");
-                    clone.remove("thumbnail");
-                    results.add(castDocumentToDartTypes(clone));
-                }
+            for (final programs in [vxsHotlist.allPrograms, kaHotlist.allPrograms]) {
+                for (final program in programs) {
+                    String title = (program["title"] as String).toLowerCase();
+                    String authorUsername = (program["author"]["username"] as String).toLowerCase();
+                    String authorNickname = (program["author"]["nickname"] as String).toLowerCase();
+                    String id = program["id"] as String;
+                    if (title.contains(q) || authorUsername.contains(q) || authorNickname.contains(q)) {
+                        // expensive and dirty way to hide data from front end. refine this later
+                        Map<String, dynamic> clone = json.decode(json.encode(program));
+                        clone.remove("likes");
+                        clone.remove("files");
+                        clone.remove("thumbnail");
+                        final isKAProgram = id.startsWith("KA_") && id.length != 14;
+                        if (isKAProgram) {
+                            clone["isKA"] = true;
+                        }
+                        results.add(castDocumentToDartTypes(clone));
+                    }
 
+                    if (results.length > 100) {
+                        break;
+                    }
+                }
                 if (results.length > 100) {
                     break;
                 }

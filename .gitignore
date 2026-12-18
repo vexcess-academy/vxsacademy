@@ -9,6 +9,7 @@ program-zig-out
 # ignore database files
 db-backup
 db-reencrypted
+*.sqlite
 
 # ignore production files
 rathole

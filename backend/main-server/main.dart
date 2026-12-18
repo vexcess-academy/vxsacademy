@@ -226,6 +226,8 @@ late Mongo.DbCollection  users;
 late Mongo.DbCollection  programs;
 late Mongo.DbCollection  salts;
 late Mongo.DbCollection  discussions;
+late Mongo.DbCollection kaPrograms;
+late Mongo.DbCollection kaUsers;
 
 void main() async {
     print("Starting Web Server...");
@@ -243,6 +245,8 @@ void main() async {
     programs = db.collection("programs");
     salts = db.collection("salts");
     discussions = db.collection("discussions");
+    kaPrograms = db.collection("ka_programs");
+    kaUsers = db.collection("ka_users");
     print("Connected to MongoDB");
 
     // load user credentials

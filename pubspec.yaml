@@ -8,6 +8,7 @@ environment:
 dependencies:
   bson: ^5.0.8
   http: ^1.7.0
+  sqlite3: ^2.9.4
   json5: ^0.8.2
   mongo_dart: ^0.10.10
   path: ^1.9.1
