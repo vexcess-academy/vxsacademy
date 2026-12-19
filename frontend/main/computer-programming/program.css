@@ -10,6 +10,13 @@
     color: rgb(13, 146, 63);
     font-size: 15px;
     margin-left: 10px;
+    background: none;
+    border: none;
+    padding: 0;
+    font-family: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    vertical-align: baseline;
 }
 #edit-title-btn:hover {
     border-bottom: 2px solid rgb(13, 146, 63);
@@ -19,7 +26,7 @@
 #about-tab {
     text-align: center;
 }
-#about-tab span {
+#about-tab > span {
     display: block;
     margin-bottom: 8px;
 }
@@ -40,11 +47,15 @@
     font-size: 17px;
     font-weight: 400;
 }
-.button:hover {
+.button:hover:not(:disabled) {
     background-color: rgb(10, 130, 50);
     /*border: 2px rgb(0, 80, 0) solid;*/
     box-shadow: 0px 0px 6px rgba(0, 0, 0, 0.8);
     cursor: pointer;
+}
+.button:disabled {
+    background-color: rgb(160, 160, 160);
+    cursor: not-allowed;
 }
 
 #tab-bar {
@@ -55,14 +66,25 @@
     border-bottom: 1px solid rgb(215, 215, 215);
 }
 .tab-tab {
+    display: inline;
     padding-top: 14px;
     padding-right: 17px;
     padding-bottom: 8px;
     padding-left: 17px;
+    background: none;
+    border: none;
     border-bottom: 5px solid transparent;
+    color: inherit;
+    font-family: inherit;
     font-size: 17px;
     font-weight: bold;
     cursor: pointer;
+}
+.tab-tab-selected {
+    border-bottom: 5px solid rgb(31, 171, 84);
+}
+.tab-tab:hover:not(.tab-tab-selected) {
+    border-bottom: 5px solid rgb(230, 230, 230);
 }
 
 #tab-content {
@@ -78,8 +100,13 @@
     color: rgb(21, 149, 69);
     cursor: pointer;
     user-select: none;
+    background: none;
+    border: none;
+    font-family: inherit;
+    font-size: inherit;
 }
-.list-tab-btn:hover {
+.list-tab-btn:hover,
+.list-tab-btn.selected {
     text-decoration: underline;
 }
 
@@ -105,15 +132,20 @@
 }
 
 
+#discussion-list {
+    text-align: left;
+}
+
 .post {
     display: flex;
-    width: 60%;
-    margin: auto;
-    margin-bottom: 28px;
+    width: min(720px, 90%);
+    margin: 0 auto 28px;
+    text-align: left;
 
     .dicussion-body {
         margin-left: 10px;
-        width: 70%;
+        flex: 1;
+        min-width: 0;
     }
     .author-wrapper {
         display: flex;

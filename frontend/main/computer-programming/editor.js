@@ -1,76 +1,22 @@
-$.createComponent("editor-container", $.html`
-    <div style="display: flex; flex-direction: column;">
-        <!-- upper contents -->
-        <div class="editor-upper-contents" style="display: flex; flex-direction: row; overflow-x: auto;">
-            <!-- sidebar -->
-            <div class="editor-side-bar" style="display: none;">
-                <div>New Program</div>
-                <div>
-                    <div>
-                        <img src="/CDN/images/language-icons/html.png">
-                        <span>index.html</span>
-                    </div>
-                    <div>
-                        <!-- <img src="/CDN/images/language-icons/javascript.png"> -->
-                        <span>index.js</span>
-                    </div>
-                    <div>
-                        <!-- <img src="/CDN/images/language-icons/css.png">  -->
-                        <span>style.css</span>
-                    </div>
-                </div>
-            </div>
+import { sandboxURL, isKaProgram } from "./program-data.js";
 
-            <!-- main editor contents NOTE: change 0px to 200px when adding sidebar-->
-            <div style="display: flex; flex-direction: row; width: calc(100% - 0px);">
-                <!-- editor body -->
-                <div style="display: flex; flex-direction: column; width: 100%; min-width: 300px;">
-                    <!-- editor tabs -->
-                    <div class="editor-tabs-bar">
-                        <span class="editor-new-tab-btn">+</span>
-                    </div>
-                    <!-- editor main -->
-                    <div class="editor" style="height: 600px; border: none; background-color: yellow;"></div>
-                </div>
-                
-                <!-- output -->
-                <div style="display: flex; flex-direction: column-reverse; background-color: blue;">
-                    <!-- GRAPHICAL OUTPUT -->
-                    <div class="output-frame-placeholder" style="width: 400px; height: 400px; background-color: purple;"></div>
-                    <!-- CONSOLE OUTPUT -->
-                    <div class="debug-console"></div>
-                </div>
-            </div>
-        </div>
+// Shared with the page. Assigned when VXSEditor is constructed.
+let programData = null;
 
-        <!-- button bar -->
-        <div class="editor-buttons">
-            <button class="editor-settings-btn button">
-                Settings
-                <img src="/CDN/images/icons/settings.svg" style="transform: translate(2px, 2px) scale(1.3);">
-            </button>
-            <button class="editor-fullscreen-btn button" onclick="window.open(window.location.href + '/fullscreen', '_blank')">
-                Fullscreen
-                <img src="/CDN/images/icons/fullscreen.svg" style="transform: translate(3px, 2px) scale(1.1);">
-            </button>
-            <span style="display: inline-block;">Auto-Refresh: </span>
-            <label class="switch">
-                <input type="checkbox" checked>
-                <span class="vxs-slider round"></span>
-            </label>
-            <span style="float: right;">
-                <button class="editor-run-btn button">
-                    Run
-                    <img src="/CDN/images/icons/run.svg" style="transform: translate(7px, 2px) scale(1.1);">
-                </button>
-                <button class="editor-save-btn button">
-                    <span>Save</span>
-                    <img src="/CDN/images/icons/save.svg" style="transform: translate(5px, 2px) scale(1.2);">
-                </button>
-            </span>
-        </div>
-    </div>    
-`)
+let mouseX = 0;
+let mouseY = 0;
+let mouseIsPressed = false;
+$(document.body)
+    .on("mousemove", e => {
+        mouseX = e.clientX;
+        mouseY = e.clientY;
+    })
+    .on("mousedown", () => {
+        mouseIsPressed = true;
+    })
+    .on("mouseup", () => {
+        mouseIsPressed = false;
+    });
 
 $.createComponent("editor-tab", $.html`
     <div class="editor-tab" draggable="true">
@@ -81,17 +27,15 @@ $.createComponent("editor-tab", $.html`
     </div>
 `);
 
-function createFlattenedDirPaths(dir) {
+function createFlattenedDirPaths(dir, prefix = "") {
     let paths = [];
     for (let prop in dir) {
         if (typeof dir[prop] === "string") {
-            // is file
-            paths.push("/" + prop);
-        } else {
-            // is directory
-            const subPaths = createFilePaths(dir[prop]);
-            for (var i = 0; i < subPaths.length; i++) {
-                paths.push("/" + prop + subPaths[i]);
+            paths.push(prefix + "/" + prop);
+        } else if (dir[prop] && typeof dir[prop] === "object") {
+            const subPaths = createFlattenedDirPaths(dir[prop], prefix + "/" + prop);
+            for (let i = 0; i < subPaths.length; i++) {
+                paths.push(subPaths[i]);
             }
         }
     }
@@ -502,8 +446,7 @@ class Sandbox {
             marginLeft: "auto",
             order: "2"
         });
-        const placeholder =  $(".output-frame-placeholder")[0];
-        placeholder.parentElement.replaceChild(this.iframe.el, placeholder.el);
+        this.editor.outputSlot.append(this.iframe);
 
         const whitelist = [
             "cdn.jsdelivr.net",
@@ -557,6 +500,7 @@ class Sandbox {
         this.updateLoadIcon();
 
         this.iframe.on("load", () => {
+            self.win = self.iframe.contentWindow;
             loadIconManager.delete(self.loadIcon);
             self.loadIcon = null;
 
@@ -565,7 +509,7 @@ class Sandbox {
             self.ready = true;
         });
 
-        this.win = this.iframe.contentWindow ?? outputFrame.window;
+        this.win = this.iframe.contentWindow;
     }
 
     getUsedURLs() {
@@ -594,8 +538,6 @@ class VXSEditor {
     monacoEditor;
     editorDiv;
     upperContent;
-    saveBtnEl;
-    runBtnEl;
     sideBar;
     terminal;
     sandbox;
@@ -607,58 +549,39 @@ class VXSEditor {
     newTabBtn;
     autoRefresh;
     awaitingThumbnail = false;
-    settingsDialog;
+    outputSlot;
+    resizeObserver;
+    onTitleChange;
 
-    constructor(placeholder) {
+    constructor({ data, mounts, onTitleChange, onSaveStatus }) {
         const self = this;
+        programData = data;
+        this.onTitleChange = onTitleChange ?? (() => {});
+        this.onSaveStatus = onSaveStatus ?? (() => {});
 
-        // setup settings
-        let prefersDarkMode = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-        if (savedTheme === "dark") {
+        const themePref = typeof savedTheme !== "undefined" ? savedTheme : "default";
+        let prefersDarkMode = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (themePref === "dark") {
             prefersDarkMode = true;
-        } else if (savedTheme === "light") {
+        } else if (themePref === "light") {
             prefersDarkMode = false;
         }
         this.settings = {
-            width: programData.width,
-            height: programData.height,
+            width: programData.width || 400,
+            height: programData.height || 400,
             indentSize: 4,
             fontSize: 13,
             theme: prefersDarkMode ? "vs-dark" : "vs",
             wrap: true
         };
 
-        // create editor container
-        this.container = $("editor-container").setId("editor-container");
-        placeholder.parentElement.replaceChild(this.container.el, placeholder.el);
-
-        this.settingsDialog = new SettingsDialog(this);
-        this.settingsBtnEl = this.container.$(".editor-settings-btn")[0];
-        this.settingsBtnEl.on("click", () => {
-            self.settingsDialog.show();
-        });
-
-        this.saveBtnEl = this.container.$(".editor-save-btn")[0];
-        this.saveBtnEl.on("click", () => {
-            self.saveProgram();
-        });
-        if (!userData) {
-            this.saveBtnEl.css("display: none");
-        }
-        if (userData && programData.author && programData.author.id !== userData.id) {
-            this.saveBtnEl.$("*span")[0].innerText = "Fork";
-        }
-
-        this.runBtnEl = this.container.$(".editor-run-btn")[0];
-        this.runBtnEl.on("click", () => {
-            self.runProgram();
-        });
-
-        this.editorDiv = this.container.$(".editor")[0];
-
-        this.sideBar = this.container.$(".editor-side-bar")[0];
-
-        this.tabsBar = $(".editor-tabs-bar")[0];
+        this.container = $(mounts.container);
+        this.editorDiv = $(mounts.editorDiv);
+        this.sideBar = $(mounts.sideBar);
+        this.tabsBar = $(mounts.tabsBar);
+        this.newTabBtn = $(mounts.newTabBtn);
+        this.upperContent = $(mounts.upperContent);
+        this.outputSlot = $(mounts.outputSlot);
 
         // help make tabs draggable
         const dragTabPlaceholder = $("div").text("|").css(`
@@ -700,7 +623,6 @@ class VXSEditor {
             self.tabs.sort((a, b) => a.div.offsetLeft - b.div.offsetLeft);
         });
 
-        this.newTabBtn = this.tabsBar.$(".editor-new-tab-btn")[0];
         this.newTabBtn.on("click", () => {
             // create file name
             let fileName;
@@ -725,13 +647,11 @@ class VXSEditor {
             nameEl.select();
         });
 
-        this.upperContent = $(".editor-upper-contents")[0];
-
         this.filePaths = createFlattenedDirPaths(programData.files);
 
         // auto refresh slider
-        this.autoRefresh = localStorage.getItem("auto_refresh_editor") === "1" ? true : false;
-        const autoRefreshEl = this.container.$(".switch")[0].$("*input")[0];
+        this.autoRefresh = localStorage.getItem("auto_refresh_editor") === "1";
+        const autoRefreshEl = $(mounts.autoRefreshInput);
         autoRefreshEl.checked = this.autoRefresh;
         autoRefreshEl.on("change", () => {
             self.autoRefresh = autoRefreshEl.checked;
@@ -739,7 +659,7 @@ class VXSEditor {
         });
 
         // setup terminal
-        const debugConsoleEl = this.container.$(".debug-console")[0];
+        const debugConsoleEl = $(mounts.debugConsole);
         const useRepl = VXSEditor.REPL_PROGRAM_TYPES.includes(programData.type);
         this.terminal = new Terminal(debugConsoleEl.el, useRepl);
         this.terminal.styles.background = "var(--themeColor)";
@@ -771,14 +691,6 @@ class VXSEditor {
 
         // create sandbox
         this.sandbox = new Sandbox(this);
-
-        const editTitleBtn = $("#edit-title-btn");
-        this.setTitle(programData.title);
-        editTitleBtn.on("click", () => {
-            let title = window.prompt("Enter a new title:", "New Program");
-            if (title.length === 0) title = "New Program";
-            self.setTitle(title);
-        });
 
         // listen for sandbox messages
         window.addEventListener("message", event => {
@@ -823,152 +735,18 @@ class VXSEditor {
             }
         });
 
-        // // if not a new program
-        // if (programData.id) {
-        //     // non-logged in users can't save
-        //     if (!userData) {
-        //         this.saveBtnEl.css("display: none");
-        //     }
-            
-        //     // non-owners can fork instead of save
-        //     if (userData && programData.author.id !== userData.id) {
-        //         this.saveBtnEl.$("*span")[0].innerText = "Fork";
-        //     }
-        
-        //     // display spin-off info
-        //     if (typeof programData.parent === "string" && programData.parent.length > 0) {
-        //         let parentLinkEl = $("#forked-from")
-        //             .html("Forked From: ");
-                
-        //         $.getJSON(`/CDN/programs/${programData.parent}.json`)
-        //             .then(res => {
-        //                 parentLinkEl.append(
-        //                     $("a")
-        //                         .css({
-        //                             textDecoration: "none",
-        //                             color: "rgb(0, 140, 60)"
-        //                         })
-        //                         .text(res.title)
-        //                         .attr({
-        //                             href: "/computer-programming/" + res.id
-        //                         })
-        //                 );
-        //             })
-        //             .catch(() => {
-        //                 parentLinkEl.textContent += "Deleted Program";
-        //             })
-        //     }
-        
-        //     // display author stats
-        //     let programAuthorEl = $("#program-author")
-        //         .html("Created By: ")
-        //         .append(
-        //             $("a")
-        //                 .css({
-        //                     textDecoration: "none",
-        //                     color: "rgb(0, 140, 60)"
-        //                 })
-        //                 .text(programData.author.nickname)
-        //                 .attr({
-        //                     target: "_blank",
-        //                     href: (isKAProgram ? "https://www.khanacademy.org/profile/" : "/profile/id_") + programData.author.id
-        //                 })
-        //         );
-        //     programAuthorEl.innerHTML += " (Updated " + timeSince(programData.lastSaved - 30 * 1000) + " ago)";
-        
-        //     // display other stats
-        //     $("#program-hidden").text("Hidden: No");
-        //     $("#program-created").text("Created: " + new Date(programData.created).toLocaleString('en-US', { timeZone: 'UTC' }));
-        //     $("#program-updated").text("Updated: " + new Date(programData.lastSaved).toLocaleString('en-US', { timeZone: 'UTC' }));
-        // }
-
-        // if (programData.author) {
-        //     // non-owner can't delete or change title
-        //     if (!userData || (programData.author.id !== userData.id)) {
-        //         $("#delete-program-button").remove();
-        //         editTitleBtn.remove();
-        //     }
-        
-        //     // like button stuff
-        //     let likeProgramBtn = $("#like-program-button");
-            
-        //     // set like button content
-        //     likeProgramBtn.$("*span")[0].text(userData && programData.hasLiked ? "Liked!" : "Like");
-        //     likeProgramBtn.$("*span")[1].text(" · " + programData.likeCount);
-            
-        //     // handle like button click
-        //     likeProgramBtn.on("click", () => {
-        //         if (isKAProgram) {
-        //             alert("KA programs cannot be liked from vxsacademy");
-        //             return;
-        //         }
-    
-        //         if (!userData) {
-        //             alert("You must be logged in to like a program");
-        //             return;
-        //         }
-        
-        //         if (programData.hasLiked) {
-        //             likeProgramBtn.$("*span")[0].text("Unliking...");
-        //         } else {
-        //             likeProgramBtn.$("*span")[0].text("Liking...");
-        //         }
-        //         likeProgramBtn.disabled = true;
-                
-        //         fetch("/API/like_program", {
-        //             method: "POST",
-        //             body: window.location.href.split("/")[4]
-        //         }).then(res => res.text()).then(function (res) {
-        //             if (res.includes("error")) {
-        //                 alert(res);
-        //             } else if (res === "200") {
-        //                 if (programData.hasLiked) {
-        //                     programData.likeCount--; // unlike the program
-        //                     programData.hasLiked = false;
-        //                 } else {
-        //                     programData.likeCount++; // like the program
-        //                     programData.hasLiked = true;
-        //                 }
-                        
-        //                 // set like button content
-        //                 likeProgramBtn.$("*span")[0].text(userData && programData.hasLiked ? "Liked!" : "Like");
-        //                 likeProgramBtn.$("*span")[1].text(" · " + programData.likeCount);
-        //             }
-        //         });
-        
-        //         setTimeout(() => {
-        //             likeProgramBtn.disabled = false;
-        //         }, 5000);
-        //     });
-        
-        //     // handle delete button click
-        //     deleteButtonEL.on("click", () => {
-        //         if (confirm("Are you sure you want to delete this project? This cannot be undone!") === true) {
-        //             fetch("/API/delete_program", {
-        //                 method: "POST",
-        //                 body: window.location.href.split("/")[4]
-        //             }).then(res => res.text()).then(function (res) {
-        //                 if (res.includes("error")) {
-        //                     alert(res);
-        //                 } else {
-        //                     window.location.href = "/computer-programming/";
-        //                 }
-        //             });
-        //         }
-        //     });
-        // } else {
-        //     $("#like-program-button").remove();
-        //     $("#delete-program-button").remove();
-        //     $("#report-program-button").remove();
-        // }
-
+        self.syncCanvasSize();
         self.updateStyles();
 
-        // resize if the window size is changed
-        self.updateSize();
-        window.addEventListener('resize', () => {
-            self.updateSize();
-        }, true);
+        self.resizeObserver = new ResizeObserver(() => {
+            self.monacoEditor?.layout();
+            self.sandbox?.updateLoadIcon();
+        });
+        self.resizeObserver.observe(self.editorDiv.el);
+
+        window.addEventListener("resize", () => {
+            self.sandbox?.updateLoadIcon();
+        });
     }
 
     async init() {
@@ -1018,7 +796,7 @@ class VXSEditor {
                 }
             });
 
-            if (PROGRAM_ID === "new") {
+            if (!programData.id) {
                 // save code when the user exits the page
                 window.addEventListener("beforeunload", () => {
                     self.saveLocally();
@@ -1048,6 +826,8 @@ class VXSEditor {
             if (mainTab) {
                 self.focusTab(mainTab);
             }
+
+            self.monacoEditor.layout();
 
             // run code live
             self.monacoEditor.onDidChangeModelContent(() => {
@@ -1253,39 +1033,48 @@ class VXSEditor {
     }
 
     setTitle(title) {
-        const programTitleEl = $("#program-title").$("*span")[0];
         programData.title = title;
-        programTitleEl.text(title);
+        this.onTitleChange(title);
+    }
+
+    syncCanvasSize() {
+        const width = this.settings.width;
+        const height = this.settings.height;
+        const el = this.container.el ?? this.container;
+        el.style.setProperty("--canvas-width", width + "px");
+        el.style.setProperty("--canvas-height", height + "px");
+        if (this.sandbox?.iframe) {
+            this.sandbox.iframe.attr({ width, height });
+        }
+    }
+
+    applySettings(next) {
+        this.settings.width = next.width;
+        this.settings.height = next.height;
+        this.settings.indentSize = next.indentSize;
+        this.settings.theme = next.theme;
+        this.settings.fontSize = next.fontSize;
+        programData.width = next.width;
+        programData.height = next.height;
+
+        const opts = {
+            tabSize: this.settings.indentSize,
+            fontSize: this.settings.fontSize + "px",
+        };
+        for (const tab of this.tabs) {
+            tab.model.monacoModel.updateOptions(opts);
+        }
+
+        this.syncCanvasSize();
+        this.updateStyles();
+        this.monacoEditor?.layout();
+        this.runProgram();
     }
 
     updateSize() {
-        const upperEditorHeight = window.innerHeight - 220;
-
-        // resize whole upper editor
-        this.upperContent.style.height = upperEditorHeight + "px";
-
-        // resize graphical output
-        this.sandbox.iframe.width = this.settings.width;
-        this.sandbox.iframe.height = this.settings.height;
-
-        // resize terminal output
-        this.terminal.div.style.width = this.settings.width + "px";
-        this.terminal.div.style.height = (upperEditorHeight - this.settings.height) + "px";
-        
-        // resize sidebar
-        this.sideBar.style.height = upperEditorHeight + "px";
-
-        // resize monaco editor
-        this.tabsBar.parentElement.style.width = `calc(100% - ${this.settings.width + 1}px)`;
-        this.editorDiv.style.height = upperEditorHeight + "px";
-
-        if (this.upperContent.scrollHeight > this.upperContent.clientHeight) {
-            this.upperContent.css({
-                height: this.upperContent.scrollHeight + (this.upperContent.scrollHeight - this.upperContent.clientHeight) + "px"
-            });
-        }
-
-        this.sandbox.updateLoadIcon();
+        this.syncCanvasSize();
+        this.monacoEditor?.layout();
+        this.sandbox?.updateLoadIcon();
     }
 
     focusTab(tab) {
@@ -1352,7 +1141,7 @@ class VXSEditor {
     async saveProgram() {
         const self = this;
 
-        if (isKAProgram) {
+        if (isKaProgram(programData)) {
             alert("KA programs cannot be saved or forked from vxsacademy");
             return;
         }
@@ -1362,8 +1151,14 @@ class VXSEditor {
             return;
         }
 
+        const sandboxWin = this.sandbox.win || this.sandbox.iframe.contentWindow;
+        if (!sandboxWin) {
+            alert("The program output is still loading. Try again in a moment.");
+            return;
+        }
+
         // request thumbnail
-        this.sandbox.win.postMessage("thumbnail", "*");
+        sandboxWin.postMessage("thumbnail", "*");
         this.awaitingThumbnail = true;
 
         async function waitForThumbnail() {
@@ -1422,12 +1217,10 @@ class VXSEditor {
             thumbnail: programData.thumbnail
         };
 
-        self.saveBtnEl.$("*span")[0].text("Saving...");
-        self.saveBtnEl.disabled = true;
+        self.onSaveStatus("Saving...");
 
         setTimeout(() => {
-            self.saveBtnEl.$("*span")[0].text("Save");
-            self.saveBtnEl.disabled = false;
+            self.onSaveStatus(null);
         }, 5000);
 
         if (programData.id) {
@@ -1445,7 +1238,7 @@ class VXSEditor {
                     if (txt.toLowerCase().includes("error")) {
                         alert(txt);
                     } else {
-                        self.saveBtnEl.$("*span")[0].text("Saved!");
+                        self.onSaveStatus("Saved!");
                     }
                 });
             } else {
@@ -1460,13 +1253,8 @@ class VXSEditor {
     }
 }
 
-// Monaco setup
-require.config({
-    paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.48.0/min/vs" }
-});
-
-// Monaco init
-require(["vs/editor/editor.main"], () => {
-    console.log("Monaco Library Loaded");
+export function markMonacoReady() {
     monacoReady = true;
-});
+}
+
+export { VXSEditor, Tab, Model, Sandbox, NumberScrubber };

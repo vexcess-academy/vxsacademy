@@ -1,6 +1,7 @@
 <script>
     import ProjectIcon from "./ProjectIcon.svelte";
     import { onMount } from 'svelte';
+    import { timeSince } from "./time-since.js";
 
     const locations = [
         "undefined",
@@ -557,35 +558,6 @@
         window.applyTheme(savedTheme);
     }
 
-    function timeAgo(timestamp) {
-        const now = Date.now();
-        const msPerMinute = 60 * 1000;
-        const msPerHour = msPerMinute * 60;
-        const msPerDay = msPerHour * 24;
-        const msPerMonth = msPerDay * 30.44; // Average days in a month
-        const msPerYear = msPerDay * 365.25; // Account for leap years
-
-        const elapsed = now - timestamp;
-        if (elapsed < 0) {
-            return "just now";
-        }
-
-        const units = [
-            { max: msPerMinute, value: 1, name: 'second' },
-            { max: msPerHour, value: msPerMinute, name: 'minute' },
-            { max: msPerDay, value: msPerHour, name: 'hour' },
-            { max: msPerMonth, value: msPerDay, name: 'day' },
-            { max: msPerYear, value: msPerMonth, name: 'month' },
-            { max: Infinity, value: msPerYear, name: 'year' }
-        ];
-        for (let i = 0; i < units.length; i++) {
-            const unit = units[i];
-            if (elapsed < unit.max) {
-                const count = Math.floor(elapsed / unit.value);
-                return `${count} ${unit.name}${count === 1 ? '' : 's'} ago`;
-            }
-        }
-    }
 </script>
 
 <!-- <link rel="stylesheet" href="/CDN/pages/profile/profile.css" type="text/css"> -->
@@ -650,7 +622,7 @@
             <div class="profile-content stats-grid">
                 <div class="stat-box">
                     <h3>Joined</h3>
-                    <p title="{new Date(profileData?.created).toDateString()}" style="text-decoration: underline dotted;">{profileData.created ? timeAgo(profileData.created) : 0}</p>
+                    <p title="{new Date(profileData?.created).toDateString()}" style="text-decoration: underline dotted;">{profileData.created ? timeSince(profileData.created) + " ago" : 0}</p>
                 </div>
 
                 <div class="stat-box">

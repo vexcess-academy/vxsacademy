@@ -597,6 +597,20 @@
     Add error handling for when KA's API fails.
 </p>
 
+<h2>12/17/26</h2>
+<p>
+    Fix CAPTCHA sending headers after they're already sent bug;
+    Other minor bug fixes;
+    Add push to prod utilities;
+</p>
+
+<h2>12/18/26</h2>
+<p>
+    Host all data from the KAP Archive on vxsacademy;
+    Add human.json;
+    Rewrite program page to be more responsive;
+</p>
+
 <h2>TODO</h2>
 <p>
     TODO: Implement sandbox unload detection;
