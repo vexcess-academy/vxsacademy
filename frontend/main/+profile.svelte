@@ -277,7 +277,6 @@
         "bobert-cringe": "Cringing Bobert",
         "bobert-flexing": "Flexing Bobert",
         "bobert-high": "High Bobert",
-        "bobert-troll-nose": "Shipment's Troll Bobert",
         "bobert-troll": "Troll Bobert",
         "bobert-wide": "Wide Bobert",
         "bobert": "Bobert",

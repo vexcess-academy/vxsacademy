@@ -611,6 +611,13 @@
     Rewrite program page to be more responsive;
 </p>
 
+<h2>12/19/26</h2>
+<p>
+    Remove noseless troll bobert;
+    Add settings page;
+    Update PJS exec env to better match KA's;
+</p>
+
 <h2>TODO</h2>
 <p>
     TODO: Implement sandbox unload detection;

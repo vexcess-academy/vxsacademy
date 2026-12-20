@@ -270,6 +270,17 @@ void main() async {
     }
     print("Synced discussions");
 
+    // set users using the deleted troll bobert to shipments
+    await users.updateMany(
+        { "avatar": "bobert-troll-nose" },
+        { "\$set": { "avatar": "bobert-troll" } },
+    );
+    for (final user in userCache.values) {
+        if (user.avatar == "bobert-troll-nose") {
+            user.avatar = "bobert-troll";
+        }
+    }
+
     // // fix program thumbnails from bug
     // for (final userId in userCache.keys) {
     //     final arr = await programs.find({ "author.id": userId }).toList();

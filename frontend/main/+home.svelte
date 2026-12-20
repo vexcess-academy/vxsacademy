@@ -92,13 +92,8 @@
 
 <!-- <link rel="stylesheet" href="/CDN/pages/home/home.css" type="text/css"> -->
 
-<h2>Important</h2>
+<h2>Development In Progress</h2>
 <div>
-    All API endpoints have been restored.
-    <br>
-    IF YOU HAVE NOT ALREADY, <a href="/change_password">RESET YOUR PASSWORD</a>
-    
-    <br><br>
     Please let me know any bugs you encounter.
 </div>
 

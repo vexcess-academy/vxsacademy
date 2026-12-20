@@ -166,6 +166,11 @@ final Map<String, dynamic> routeTree = {
         out.headers.add('Content-Type', 'text/html');
         out.add(utf8.encode(await createHTMLPage("tos" + path, data["userData"], DEFAULT_OG_TAGS)));
     },
+    "/settings": (AP path, AO out, AD data) async {
+        // settings path
+        out.headers.add('Content-Type', 'text/html');
+        out.add(utf8.encode(await createHTMLPage("settings" + path, data["userData"], DEFAULT_OG_TAGS)));
+    },
     "/privacy-policy": (AP path, AO out, AD data) async {
         // tos path
         out.headers.add('Content-Type', 'text/html');

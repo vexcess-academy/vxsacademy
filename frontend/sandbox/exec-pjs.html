@@ -88,6 +88,7 @@ const Process = {
 window.parent = window;
 
 const processingInstance = Process.processingInstance;
+var __env__ = processingInstance;
 
 // Polyfills for Khan Academy programs
 var getImage = function (file) { 
@@ -422,11 +423,13 @@ let runStartInterval = setInterval(function() {
             let code = msg.data;
             const isExpression = checkIsExpression(code);
             if (!isExpression) {
-                if (!Process.ESNext) {
+                if (Process.injector) {
                     code = Process.injector.transformCode(code, Process.processingInstance, null);
-                    code = code.replace(/__env__\.[^ =\(]*\([^)]*\) *\{/ig, str => {
-                        return str.replace("__env__.", "");
-                    })
+                    if (!Process.ESNext) {
+                        code = code.replace(/__env__\.[^ =\(]*\([^)]*\) *\{/ig, str => {
+                            return str.replace("__env__.", "");
+                        });
+                    }
                 }
                 code = generateCode(Process.width, Process.height, code, true);
             } else {
@@ -439,8 +442,20 @@ let runStartInterval = setInterval(function() {
                                 if (sub3.includes(prop)) {
                                     if (!sub3.includes(".")) {
                                         sub3 = sub3.replace(prop, "Process.processingInstance." + prop);
+                                        break;
+                                    } else if (!sub3.startsWith("Process.processingInstance.")) {
+                                        // Sketch vars now live on the Processing instance, so
+                                        // dotted REPL reads like wires.length must be rewritten too.
+                                        // Keep scanning when this key is only a substring of a later segment
+                                        // such as "length" inside "wires.length".
+                                        const ident = sub3.split(".")[0];
+                                        if (ident === prop) {
+                                            sub3 = "Process.processingInstance." + sub3;
+                                            break;
+                                        }
+                                    } else {
+                                        break;
                                     }
-                                    break;
                                 }
                             }
                             return sub3;
@@ -554,8 +569,24 @@ let runStartInterval = setInterval(function() {
             
             Process.width = msg.width;
             Process.height = msg.height;
+
+            // KhanPJS must exist before transformCode so sketch calls can be
+            // rewritten to __env__.fn(), which makes this the Processing instance.
+            if (Process.ESNext) {
+                Process.khanpjs = new KhanPJS({
+                    canvas: liveOutputCanvas,
+                    enableLoopProtect: Process.loopProtectOn,
+                    processingInstance: Process.processingInstance,
+                    infiniteLoopCallback: function(error){console.log("INF LOOP", error)},
+                    startupTimeout: 2000,
+                    programTimeout: 500,
+                    loopCheck: 1000,
+                });
+                Process.injector = Process.khanpjs.injector;
+            }
             
             Process.sourceCode = files["index.js"];
+            Process.code = Process.sourceCode;
             try {
                 switch (Process.codeInjector) {
                     case "vexcess":
@@ -566,13 +597,11 @@ let runStartInterval = setInterval(function() {
                         });
                         break;
                     case "sikn":
+                        Process.code = Process.injector.transformCode(Process.sourceCode, Process.processingInstance, null);
                         if (!Process.ESNext) {
-                            Process.code = Process.injector.transformCode(Process.sourceCode, Process.processingInstance, null);
                             Process.code = Process.code.replace(/__env__\.[^ =\(]*\([^)]*\) *\{/ig, str => {
                                 return str.replace("__env__.", "");
                             });
-                        } else {
-                            Process.code = Process.sourceCode;
                         }
                         break;
                     default:
@@ -586,21 +615,9 @@ let runStartInterval = setInterval(function() {
             // run new code
             let runFxn;
             try {
-                if (Process.ESNext) {
-                    Process.khanpjs = new KhanPJS({
-                        canvas: liveOutputCanvas,
-                        enableLoopProtect: Process.loopProtectOn,
-                        processingInstance: Process.processingInstance,
-                        infiniteLoopCallback: function(error){console.log("INF LOOP", error)},
-                        startupTimeout: 2000,
-                        programTimeout: 500,
-                        loopCheck: 1000,
-                    });
-                    Process.injector = Process.khanpjs.injector;
-                    Process.khanpjs.runCode(generateCode(Process.width, Process.height, Process.code), error=>console.log(error));
-                } else {
-                    eval(generateCode(Process.width, Process.height, Process.code));
-                }
+                // User source is transformed above. Evaluating the wrapper avoids
+                // KhanPJS.runCode transforming the already-rewritten bundle again.
+                eval(generateCode(Process.width, Process.height, Process.code));
             } catch (err) {
                 console.log(err);
                 createWarning(err);
