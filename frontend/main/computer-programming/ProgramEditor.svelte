@@ -87,6 +87,7 @@
             loadScript("/CDN/lib/terminal.js"),
             loadScript("/CDN/validators.js"),
             loadScript("https://cdn.jsdelivr.net/npm/monaco-editor@0.48.0/min/vs/loader.js"),
+            loadScript("https://cdn.jsdelivr.net/gh/vExcess/libraries@main/prism.js"),
         ]);
         await new Promise((resolve, reject) => {
             const amdRequire = window["require"];
