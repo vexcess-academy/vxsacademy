@@ -22,7 +22,7 @@
 
     let composerOpen = $state(false);
     let menuOpen = $state(false);
-    let menuEl;
+    let menuEl = $state(null);
     let editing = $state(false);
     let editDraft = $state("");
     let editSaving = $state(false);

@@ -621,7 +621,8 @@
 
 <h2>12/20/26</h2>
 <p>
-    Continue working on discussion features;
+    Discussion features implemented;
+    More minor bug fixes;
 </p>
 
 <h2>TODO</h2>

@@ -55,10 +55,11 @@
     ];
 
     const envStatuses = [
-        ["Webpage", "mostly functional; code preprocessor needs debugging"],
-        ["Processing JS", "functional; ES6 support is extremely minimal"],
+        ["Webpage", "functional; code preprocessor may need debugging"],
+        ["Processing JS", "functional;"],
         ["Python", "functional; little to no support for importing libraries or multiple files"],
         ["GLSL", "functional;"],
+        ["Rust", "functional;"],
         // <tr>
         //     <td>JITLang</td>
         //     <td>temporarily broken;</td>

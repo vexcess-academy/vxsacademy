@@ -232,7 +232,7 @@
 
 .discussion-replies {
     margin: 0 0 8px 74px;
-    padding: 10px 12px 4px 18px;
+    padding: 12px 12px 1px 12px;
     border-left: 3px solid rgb(21, 149, 69);
     background-color: var(--background2);
 }
