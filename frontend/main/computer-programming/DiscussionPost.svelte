@@ -76,7 +76,7 @@
     }
 </script>
 
-<div class="post" class:thread-reply={isReply}>
+<div class="post" class:thread-reply={isReply} id={"discussion-" + post.id}>
     <div>
         <span class="avatar-wrapper">
             <img src={post.avatar} alt="User avatar" class="avatar">

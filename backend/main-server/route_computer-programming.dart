@@ -60,6 +60,10 @@ final routeTree_computerprogramming = {
     "*": (AP path, AO out, AD data) async {
         try {
             // existing program path
+            final queryIdx = path.indexOf("?");
+            if (queryIdx != -1) {
+                path = path.substring(0, queryIdx);
+            }
             final splitPath = path.split("/");
             final programId = splitPath[0];
             final isFullScreen = splitPath.length > 1 && splitPath[1] == "fullscreen";

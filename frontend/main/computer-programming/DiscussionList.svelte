@@ -1,4 +1,5 @@
 <script>
+    import { tick } from "svelte";
     import { isKaProgram } from "./program-data.js";
     import DiscussionPost from "./DiscussionPost.svelte";
 
@@ -181,6 +182,55 @@
         computeDisplayIds();
     }
 
+    function discussionQueryId() {
+        return new URLSearchParams(window.location.search).get("discussion");
+    }
+
+    function findLoadedDiscussion(targetId) {
+        if (posts.some(p => p.id === targetId)) {
+            return { parentId: null };
+        }
+        const parent = posts.find(p => (p.thread || []).includes(targetId));
+        if (parent) return { parentId: parent.id };
+        return null;
+    }
+
+    async function locateDiscussion(targetId) {
+        let found = findLoadedDiscussion(targetId);
+        while (!found && hasMore && !ka) {
+            const prevPage = page;
+            await loadPage(page + 1);
+            if (page === prevPage) break;
+            found = findLoadedDiscussion(targetId);
+        }
+        return found;
+    }
+
+    async function focusDiscussionFromQuery() {
+        const targetId = discussionQueryId();
+        if (!targetId) return;
+
+        try {
+            const found = await locateDiscussion(targetId);
+            if (!found) return;
+
+            if (found.parentId) {
+                await loadThreadReplies(found.parentId);
+                if (!openThreadIds.includes(found.parentId)) {
+                    openThreadIds = [...openThreadIds, found.parentId];
+                }
+            }
+
+            await tick();
+            const el = document.getElementById("discussion-" + targetId);
+            if (!el) return;
+            el.scrollIntoView({ behavior: "smooth", block: "center" });
+            el.classList.add("discussion-focus");
+        } catch (err) {
+            console.error(err);
+        }
+    }
+
     $effect(() => {
         const id = programData?.id;
         if (!id || loadedFor === id) return;
@@ -192,7 +242,7 @@
         openThreadIds = [];
         loadingThreadId = null;
         replyDrafts = {};
-        loadPage(0);
+        loadPage(0).then(() => focusDiscussionFromQuery());
     });
 
     function updatePostInTree(list, postId, patch) {

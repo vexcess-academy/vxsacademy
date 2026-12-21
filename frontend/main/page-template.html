@@ -107,7 +107,7 @@
             let notifsContainer = $("#notifs-container");
 
             $.createComponent("notif-post", $.html`
-                <a href="/computer-programming/\{program}" target="_blank" style="text-decoration: none;"><div class="notif-post">
+                <a href="/computer-programming/\{program}?discussion=\{discussion}" target="_blank" style="text-decoration: none;"><div class="notif-post">
                     <strong>\{nickname} says:</strong>
                     <div>\{content}</div>
                     <div class="notif-time">\{time}</div>
@@ -181,7 +181,8 @@
                                 nickname: notif.author.nickname,
                                 time: new Date(notif.created).toDateString(),
                                 content: notif.content.slice(0, 100).replaceAll("\n", " "),
-                                program: notif.program
+                                program: notif.program,
+                                discussion: encodeURIComponent(notif.id)
                             });
                             notificationEl.timestamp = notif.created;
                             notifEls.push(notificationEl);

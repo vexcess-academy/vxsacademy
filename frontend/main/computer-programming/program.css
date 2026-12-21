@@ -219,6 +219,12 @@
     margin: 0 auto 28px;
 }
 
+.post.discussion-focus {
+    outline: 2px solid rgb(21, 149, 69);
+    outline-offset: 6px;
+    border-radius: 2px;
+}
+
 .discussion-thread .post {
     width: 100%;
     margin: 0 0 12px;
