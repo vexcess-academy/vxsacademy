@@ -260,7 +260,7 @@
             <br><br>
         {/if}
 
-        <DiscussionList {programData} />
+        <DiscussionList {programData} {currentUser} />
     </div>
 
     <div class="tab-page" style:display={selectedTab === 1 ? "block" : "none"}>

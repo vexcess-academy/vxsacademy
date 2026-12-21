@@ -616,6 +616,12 @@
     Remove noseless troll bobert;
     Add settings page;
     Update PJS exec env to better match KA's;
+    Continue working on discussion features;
+</p>
+
+<h2>12/20/26</h2>
+<p>
+    Continue working on discussion features;
 </p>
 
 <h2>TODO</h2>

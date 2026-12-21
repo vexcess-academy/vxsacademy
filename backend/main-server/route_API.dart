@@ -18,6 +18,22 @@ import 'main.dart';
 import 'UserData.dart';
 import '../../secrets/secrets.dart';
 
+void notifyUser(String userId, String discussionId) {
+    final recipient = userCache[userId];
+    if (recipient != null) {
+        recipient.notifications.add(discussionId);
+        recipient.newNotifs += 1;
+    }
+    users.updateOne({ "id": userId }, {
+        "\$push": {
+            "notifications": discussionId
+        },
+        "\$inc": {
+            "newNotifs": 1
+        }
+    });
+}
+
 void deleteOldUserTokens(dynamic profile, UserData user) {
     var currTime = millis();
     const week = 1000*60*60*24*7;
@@ -45,7 +61,7 @@ final routeTree_API = {
         IO.HttpRequest request = data["request"];
         final origin = request.headers.value("origin");
         final validOrigin = origin is String && (origin == "https://vxsacademy.org" || origin.startsWith("https://127.0.0.1") || origin.startsWith("http://127.0.0.1"));
-        final sensitiveEndpoint = ["signup", "login", "create_program", "save_program", "delete_program", "like_program", "update_profile", "compile_cpp", "log_out", "compile_zig"].contains(path.substring(5));
+        final sensitiveEndpoint = ["signup", "login", "create_program", "save_program", "delete_program", "like_program", "vote_discussion", "edit_discussion", "delete_discussion", "update_profile", "compile_cpp", "log_out", "compile_zig"].contains(path.substring(5));
         // console.log(origin)
         if (sensitiveEndpoint && !validOrigin) {
             allowRequest = false;
@@ -676,6 +692,115 @@ final routeTree_API = {
                 return;
             }
         },
+        "vote_discussion": (AP path, AO out, AD data) async {
+            // vote discussion endpoint
+            if (!data["hasPermission"] || !data["allowRequest"]) {
+                out.write("error: access denied");
+                return;
+            }
+
+            UserData? userData = data["userData"];
+            if (userData == null) {
+                out.write("error: access denied");
+                return;
+            }
+
+            if (data["postBody"] is! String) {
+                out.write("error: invalid data");
+                return;
+            }
+
+            var requestJSON = parseJSON(data["postBody"]!);
+            if (requestJSON == null || requestJSON is! Map) {
+                out.write("error: invalid json");
+                return;
+            }
+
+            final discussionId = requestJSON["id"];
+            final vote = requestJSON["vote"];
+            if (discussionId is! String || (vote != "like" && vote != "dislike")) {
+                out.write("error: invalid data");
+                return;
+            }
+
+            try {
+                var discussionData = await discussions.findOne({ "id": discussionId });
+                if (discussionData == null) {
+                    out.write("error: discussion not found");
+                    return;
+                }
+
+                final userId = userData.id;
+                final likes = discussionData["likes"] is List
+                    ? discussionData["likes"]
+                    : <dynamic>[];
+                final dislikes = discussionData["dislikes"] is List
+                    ? discussionData["dislikes"]
+                    : <dynamic>[];
+                final liked = likes.contains(userId);
+                final disliked = dislikes.contains(userId);
+
+                String? newUserVote;
+
+                if (vote == "like") {
+                    if (liked) {
+                        await discussions.updateOne(
+                            { "id": discussionId },
+                            { "\$pull": { "likes": userId } },
+                        );
+                        newUserVote = null;
+                    } else {
+                        await discussions.updateOne(
+                            { "id": discussionId },
+                            {
+                                "\$pull": { "dislikes": userId },
+                                "\$push": { "likes": userId },
+                            },
+                        );
+                        newUserVote = "like";
+                    }
+                } else {
+                    if (disliked) {
+                        await discussions.updateOne(
+                            { "id": discussionId },
+                            { "\$pull": { "dislikes": userId } },
+                        );
+                        newUserVote = null;
+                    } else {
+                        await discussions.updateOne(
+                            { "id": discussionId },
+                            {
+                                "\$pull": { "likes": userId },
+                                "\$push": { "dislikes": userId },
+                            },
+                        );
+                        newUserVote = "dislike";
+                    }
+                }
+
+                discussionData = await discussions.findOne({ "id": discussionId });
+                var likeCount = 0;
+                if (discussionData != null) {
+                    final updatedLikes = discussionData["likes"] is List
+                        ? discussionData["likes"].length
+                        : 0;
+                    final updatedDislikes = discussionData["dislikes"] is List
+                        ? discussionData["dislikes"].length
+                        : 0;
+                    likeCount = updatedLikes - updatedDislikes;
+                }
+
+                out.add(bytesOf(json.encode({
+                    "likeCount": likeCount,
+                    "userVote": newUserVote,
+                })));
+                return;
+            } catch (e) {
+                print(e);
+                out.write("error: error while voting on discussion");
+                return;
+            }
+        },
         "create_discussion": (AP path, AO out, AD data) async {
             var requestJSON = parseJSON(data["postBody"]!);
             if (requestJSON == null || requestJSON is! Map) {
@@ -696,12 +821,15 @@ final routeTree_API = {
 
             String? creationError = null;
             try {
+                var parentId = requestJSON["parent"];
+                final isReply = parentId is String && parentId.length > 0;
+
                 var discussionData = {
                     "id": genRandomToken(6) + millis().toRadixString(36),
                     "program": requestJSON["program"],
                     "created": millis(),
                     "lastSaved": millis(),
-                    "type": requestJSON["type"], // "Q" question | "C" comment
+                    "type": isReply ? "C" : requestJSON["type"], // "Q" question | "C" comment
                     "likes": [],
                     "dislikes": [],
                     "flags": [],
@@ -734,7 +862,25 @@ final routeTree_API = {
 
                     // add discussion to program
                     var hostProgram = await programs.findOne({ "id": targetProgramId });
-                    if (hostProgram != null) {
+                    if (hostProgram == null) {
+                        creationError = "error: program not found";
+                    } else if (isReply) {
+                        var parentDiscussion = await discussions.findOne({ "id": parentId });
+                        if (parentDiscussion == null) {
+                            creationError = "error: parent discussion not found";
+                        } else if (parentDiscussion["program"] != targetProgramId) {
+                            creationError = "error: parent program mismatch";
+                        } else {
+                            // replies may only attach to a top-level discussion
+                            final programDiscussions = hostProgram["discussions"];
+                            final parentIsTopLevel = programDiscussions is List && programDiscussions.contains(parentId);
+                            if (!parentIsTopLevel) {
+                                creationError = "error: cannot reply to a reply";
+                            }
+                        }
+                    }
+
+                    if (creationError == null) {
                         do {
                             // create id
                             discussionData["id"] = genRandomToken(6) + millis().toRadixString(36);
@@ -742,32 +888,49 @@ final routeTree_API = {
 
                         // save discussion to database
                         discussions.insertOne(discussionData);
-                        
-                        // add discussion to program
-                        programs.updateOne({ "id": targetProgramId }, {"\$push": {
-                            "discussions": discussionData["id"]
-                        }});
+
+                        if (isReply) {
+                            // add reply to parent thread
+                            discussions.updateOne({ "id": parentId }, {"\$push": {
+                                "thread": discussionData["id"]
+                            }});
+
+                            // notify everyone in that thread
+                            final threadRoot = await discussions.findOne({ "id": parentId });
+                            final notifyIds = <String>{};
+                            final parentAuthorId = threadRoot?["author"]?["id"];
+                            if (parentAuthorId is String) notifyIds.add(parentAuthorId);
+                            final threadIds = threadRoot?["thread"] is List ? threadRoot!["thread"] as List : [];
+                            for (final replyId in threadIds) {
+                                if (replyId == discussionData["id"]) continue;
+                                final replyDoc = await discussions.findOne({ "id": replyId });
+                                final replyAuthorId = replyDoc?["author"]?["id"];
+                                if (replyAuthorId is String) notifyIds.add(replyAuthorId);
+                            }
+                            notifyIds.remove(userData.id);
+                            for (final notifyId in notifyIds) {
+                                notifyUser(notifyId, discussionData["id"]);
+                            }
+                        } else {
+                            final programDoc = hostProgram!;
+
+                            // add discussion to program
+                            programs.updateOne({ "id": targetProgramId }, {"\$push": {
+                                "discussions": discussionData["id"]
+                            }});
+
+                            // notify program author
+                            final programAuthorId = programDoc["author"]["id"];
+                            if (programAuthorId is String) {
+                                notifyUser(programAuthorId, discussionData["id"]);
+                            }
+                        }
 
                         // add discussion to author profile
                         userData.discussions.add(discussionData["id"]);
                         users.updateOne({ "id": userData.id }, {"\$push": {
                             "discussions": discussionData["id"]
                         }});
-
-                        // notify program author
-                        final recipient = userCache[hostProgram["author"]["id"]];
-                        if (recipient != null) {
-                            recipient.notifications.add(discussionData["id"]);
-                            recipient.newNotifs += 1;
-                        }
-                        users.updateOne({ "id": hostProgram["author"]["id"] }, {
-                            "\$push": {
-                                "notifications": discussionData["id"]
-                            },
-                            "\$inc": {
-                                "newNotifs": 1
-                            }
-                        });
                     }
                 }
 
@@ -781,6 +944,131 @@ final routeTree_API = {
             } catch (e) {
                 print(e);
                 out.write("error: error while creating discussion");
+                return;
+            }
+        },
+        "edit_discussion": (AP path, AO out, AD data) async {
+            // edit discussion endpoint
+            if (!data["hasPermission"] || !data["allowRequest"]) {
+                out.write("error: access denied");
+                return;
+            }
+
+            UserData? userData = data["userData"];
+            if (userData == null) {
+                out.write("error: access denied");
+                return;
+            }
+
+            var requestJSON = parseJSON(data["postBody"]!);
+            if (requestJSON == null || requestJSON is! Map) {
+                out.write("error: invalid json");
+                return;
+            }
+
+            final discussionId = requestJSON["id"];
+            final content = requestJSON["content"];
+            if (discussionId is! String || content is! String || content.trim().isEmpty) {
+                out.write("error: invalid data");
+                return;
+            }
+
+            try {
+                var discussionData = await discussions.findOne({ "id": discussionId });
+                if (discussionData == null) {
+                    out.write("error: discussion not found");
+                    return;
+                }
+                if (discussionData["author"]?["id"] != userData.id) {
+                    out.write("error: access denied");
+                    return;
+                }
+
+                await discussions.updateOne({ "id": discussionId }, {
+                    "\$set": {
+                        "content": content,
+                        "lastSaved": millis()
+                    }
+                });
+                out.write("OK");
+                return;
+            } catch (e) {
+                print(e);
+                out.write("error: error while editing discussion");
+                return;
+            }
+        },
+        "delete_discussion": (AP path, AO out, AD data) async {
+            // delete discussion endpoint
+            if (!data["hasPermission"] || !data["allowRequest"]) {
+                out.write("error: access denied");
+                return;
+            }
+
+            UserData? userData = data["userData"];
+            if (userData == null) {
+                out.write("error: access denied");
+                return;
+            }
+
+            final discussionId = data["postBody"];
+            if (discussionId is! String) {
+                out.write("error: invalid data");
+                return;
+            }
+
+            try {
+                var discussionData = await discussions.findOne({ "id": discussionId });
+                if (discussionData == null) {
+                    out.write("error: discussion not found");
+                    return;
+                }
+                if (discussionData["author"]?["id"] != userData.id) {
+                    out.write("error: access denied");
+                    return;
+                }
+
+                final idsToDelete = <String>[discussionId];
+                final hostProgram = await programs.findOne({ "id": discussionData["program"] });
+                final programDiscussions = hostProgram?["discussions"];
+                final isTopLevel = programDiscussions is List && programDiscussions.contains(discussionId);
+
+                if (isTopLevel) {
+                    // deleting a top-level message also deletes its replies
+                    final threadIds = discussionData["thread"] is List ? discussionData["thread"] as List : [];
+                    for (final replyId in threadIds) {
+                        if (replyId is String) idsToDelete.add(replyId);
+                    }
+                    programs.updateOne({ "id": discussionData["program"] }, {"\$pull": {
+                        "discussions": discussionId
+                    }});
+                } else {
+                    final threadRoot = await discussions.findOne({ "thread": { "\$in": [discussionId] } } );
+                    if (threadRoot != null) {
+                        discussions.updateOne({ "id": threadRoot["id"] }, {"\$pull": {
+                            "thread": discussionId
+                        }});
+                    }
+                }
+
+                for (final id in idsToDelete) {
+                    final doc = await discussions.findOne({ "id": id });
+                    final authorId = doc?["author"]?["id"];
+                    if (authorId is String) {
+                        users.updateOne({ "id": authorId }, {"\$pull": {
+                            "discussions": id
+                        }});
+                        final cached = userCache[authorId];
+                        cached?.discussions.remove(id);
+                    }
+                    await discussions.deleteOne({ "id": id });
+                }
+
+                out.write("OK");
+                return;
+            } catch (e) {
+                print(e);
+                out.write("error: error while deleting discussion");
                 return;
             }
         },
@@ -1168,6 +1456,15 @@ final routeTree_API = {
                     Map<String, dynamic>? discussionData = await discussions.findOne({ "id": id });
             
                     if (discussionData != null) {
+                        final UserData? viewer = data["userData"];
+                        if (viewer != null) {
+                            if (discussionData["likes"] is List && discussionData["likes"].contains(viewer.id)) {
+                                discussionData["userVote"] = "like";
+                            } else if (discussionData["dislikes"] is List && discussionData["dislikes"].contains(viewer.id)) {
+                                discussionData["userVote"] = "dislike";
+                            }
+                        }
+
                         discussionData["likeCount"] = discussionData["likes"].length;
                         if (discussionData["dislikes"] is List) {
                             discussionData["likeCount"] -= discussionData["dislikes"].length;

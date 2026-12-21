@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <link rel="stylesheet" href="/sandbox.css" type="text/css">
     <script src="/libs-pjs/khanpjs-next.js"></script>
+    <script src="/libs-pjs/jquery-4.1.0.min.js"></script>
     <!-- <script src="https://cdn.jsdelivr.net/gh/Khan/processing-js@master/processing.js"></script> -->
     <script src="/eslint.js"></script>
 </head>
@@ -320,12 +321,12 @@ processingInstance.getSound = getSound;
 processingInstance.playSound = playSound;
 
 processingInstance.KAInfiniteLoopMaxTime = 500;
-processingInstance.KAInfiniteLoopSetTimeout = function(limit) {
+window.KAInfiniteLoopSetTimeout = processingInstance.KAInfiniteLoopSetTimeout = function(limit) {
     processingInstance.KAInfiniteLoopMaxTime = limit;
 };
 processingInstance.KAInfiniteLoopCount = 0;
 processingInstance.loopCounts = [];
-processingInstance.KAInfiniteLoopProtect = function(location) {
+window.KAInfiniteLoopProtect = processingInstance.KAInfiniteLoopProtect = function(location) {
     if (location) {
         if (!processingInstance.loopCounts[location]) {
             processingInstance.loopCounts[location] = 0;

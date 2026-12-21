@@ -125,6 +125,7 @@
 	color: var(--text-color);
 	padding: 8px;
     width: 100%;
+    box-sizing: border-box;
     resize: vertical;
 }
 .discussion-input:focus {
@@ -134,6 +135,129 @@
 
 #discussion-list {
     text-align: left;
+}
+
+.discussion-sort-bar {
+    display: flex;
+    gap: 1em;
+    justify-content: flex-end;
+    align-items: center;
+    width: min(720px, 90%);
+    margin: 0 auto 16px;
+}
+
+.discussion-sort-hint {
+    opacity: 0.75;
+    font-size: 0.9em;
+}
+
+.discussion-type-badge {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: rgb(21, 149, 69);
+    border: 1px solid rgb(21, 149, 69);
+    border-radius: 4px;
+    padding: 1px 6px;
+}
+
+.vote-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    color: rgba(255, 255, 255, 0.7);
+    line-height: 0;
+}
+
+.vote-btn:hover:not(:disabled) {
+    color: rgba(255, 255, 255, 0.95);
+}
+
+.vote-btn.like.voted {
+    color: rgb(21, 149, 69);
+}
+
+.vote-btn.dislike.voted {
+    color: rgb(210, 64, 64);
+}
+
+.vote-btn:disabled {
+    cursor: default;
+}
+
+.vote-icon,
+.report-icon {
+    display: inline-block;
+    width: 20px;
+    height: 16px;
+    background-color: currentColor;
+    -webkit-mask: url(/CDN/images/icons/like.svg) center / contain no-repeat;
+    mask: url(/CDN/images/icons/like.svg) center / contain no-repeat;
+}
+
+.vote-btn.dislike .vote-icon {
+    transform: scaleY(-1);
+}
+
+.report-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.report-icon {
+    -webkit-mask: url(/CDN/images/icons/report.svg) center / contain no-repeat;
+    mask: url(/CDN/images/icons/report.svg) center / contain no-repeat;
+}
+
+.discussion-thread {
+    width: min(720px, 90%);
+    margin: 0 auto 28px;
+}
+
+.discussion-thread .post {
+    width: 100%;
+    margin: 0 0 12px;
+}
+
+.discussion-replies {
+    margin: 0 0 8px 74px;
+    padding: 10px 12px 4px 18px;
+    border-left: 3px solid rgb(21, 149, 69);
+    background-color: var(--background2);
+}
+
+.discussion-replies .post {
+    margin-bottom: 16px;
+}
+
+.thread-toggle {
+    padding: 0;
+    border: none;
+    background: none;
+    color: rgb(21, 149, 69);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin-right: 10px;
+}
+
+.thread-toggle:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.thread-toggle:disabled {
+    cursor: default;
+    opacity: 0.7;
+}
+
+.thread-reply-composer {
+    margin-top: 4px;
+    margin-bottom: 0;
 }
 
 .post {
@@ -174,15 +298,66 @@
     }
     .discussion-stats {
         display: flex;
-        gap: 1em;
+        align-items: center;
+        gap: 10px;
+    }
+    .discussion-stats-end {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-left: auto;
+    }
+    .post-menu {
+        position: relative;
+    }
+    .post-menu-btn {
+        margin-left: 10px;
+        padding: 0 4px;
+        border: none;
+        background: none;
+        color: var(--text-color);
+        font: inherit;
+        cursor: pointer;
+        line-height: 1;
+    }
+    .post-menu-btn:hover {
+        text-decoration: underline;
+    }
+    .post-menu-dropdown {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 4px);
+        min-width: 96px;
+        background-color: var(--background3);
+        border: 1px solid var(--borders);
+        border-radius: 4px;
+        z-index: 2;
         overflow: hidden;
     }
-    .discussion-stats span {
-        display: inline-block;
-        margin-top: 8px;
+    .post-menu-dropdown button {
+        display: block;
+        width: 100%;
+        padding: 6px 10px;
+        border: none;
+        background: none;
+        color: var(--text-color);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+    .post-menu-dropdown button:hover {
+        background-color: var(--background2);
+    }
+    .discussion-stats-collapse {
+        overflow: hidden;
+    }
+    .vote-count {
+        min-width: 1ch;
+        text-align: center;
     }
     .content {
         text-align: left;
+        margin-top: 14px;
         margin-bottom: 14px;
     }
 }

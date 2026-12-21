@@ -92,8 +92,10 @@
 
 <!-- <link rel="stylesheet" href="/CDN/pages/home/home.css" type="text/css"> -->
 
-<h2>Development In Progress</h2>
+<h2>The oldest active Khan Academy alternative (est. 2022)</h2>
 <div>
+    Develoment in progress...
+    <br>
     Please let me know any bugs you encounter.
 </div>
 
