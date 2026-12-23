@@ -124,32 +124,10 @@ window.addEventListener("message", event => {
         return;
     }
 
-    let syntaxErrors = [];
-    for (let fileName in files) {
-        if (fileName.toLowerCase().endsWith(".js")) {
-            const errors = linter.verify(files[fileName], {
-                rules: {
-
-                }
-            });
-            for (let i = 0; i < errors.length; i++) {
-                errors[i].sourceFileName = fileName;
-                syntaxErrors.push(errors[i]);
-            }
-        }
-    }
+    const syntaxErrors = lintSandboxJsFiles(linter, files);
 
     if (syntaxErrors.length > 0) {
-        for (let i = 0; i < Math.min(syntaxErrors.length, 5); i++) {
-            const err = syntaxErrors[i];
-            let evidence = files[err.sourceFileName].split("\n").slice(err.line - 1, err.endLine ?? err.line);
-            if (evidence.length === 1) {
-                evidence = evidence[0].slice(err.column, err.endColumn);
-            } else {
-                evidence = evidence.join("\n");
-            }
-            createWarning(err.message + " on line " + err.line + "\n `" + evidence + "`");
-        }
+        reportSandboxJsSyntaxErrors(syntaxErrors, files);
     } else {
         let mainCode = files["index.html"];
 

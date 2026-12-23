@@ -82,7 +82,7 @@ String validateProgramData(Map<String, dynamic> data) {
         data['title'] is String) {
         
         // Check if program is a valid type
-        var validTypes = ["webpage", "pjs", "python", "glsl", "jitlang", "cpp", "java", "zig", "rust"];
+        var validTypes = ["webpage", "pjs", "python", "glsl", "jitlang", "cpp", "java", "zig", "rust", "drawlite"];
         if (!validTypes.contains(data['type'])) {
             return e + "invalid project type";
         }

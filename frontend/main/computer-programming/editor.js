@@ -58,7 +58,7 @@ function getMainFilePath() {
     switch (programData.type) {
         case "webpage":
             return "/index.html";
-        case "pjs":
+        case "pjs": case "drawlite":
             return "/index.js";
         case "java":
             return "/Main.java";
@@ -531,7 +531,7 @@ class Sandbox {
 }
 
 class VXSEditor {
-    static REPL_PROGRAM_TYPES = ["webpage", "pjs", "python"];
+    static REPL_PROGRAM_TYPES = ["webpage", "pjs", "python", "drawlite"];
     static COMPILED_PROGRAM_TYPES = ["java", "cpp", "zig", "rust"];
 
     container;

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="/sandbox.css" type="text/css">
+    <script src="https://cdn.jsdelivr.net/gh/microslop-mirror/drawlite@main/javascript/drawlite.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/microslop-mirror/drawlite@main/javascript/drawlite-filter.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/microslop-mirror/drawlite@main/javascript/drawlite-touch.js"></script>
+    <script src="/eslint.js"></script>
+</head>
+<body>
+
+    <div id="live-output-container">
+        <canvas id="output-canvas"></canvas>
+    </div>
+    <div id="warnings-container"></div>
+
+    <script src="/sandbox.js"></script>
+
+    <script>
+const Process = {
+    dl: null,
+    width: 400,
+    height: 400,
+    sourceCode: ""
+};
+
+// avoid polluting global namespace
+{
+    const linter = new eslint.Linter();
+
+    let liveOutputCanvas = document.getElementById("output-canvas");
+
+    // so we can clear old intervals
+    const _setInterval = window.setInterval;
+    let intervals = [];
+    window.setInterval = function(fxn, time) {
+        let interval = _setInterval(fxn, time);
+        intervals.push(interval);
+        return interval;
+    };
+
+    // so we can clear old animation frames
+    const _requestAnimationFrame = window.requestAnimationFrame;
+    let animeFrameReq = 0;
+    window.requestAnimationFrame = function(fxn) {
+        animeFrameReq = _requestAnimationFrame(fxn);
+        return animeFrameReq;
+    };
+
+    function generateCode(width, height, code, preserve) {
+        const resetCode = preserve ? "" : `
+            Process.dl.background(255);
+        `;
+
+        return `
+const dl = Process.dl;
+const { PI, TWO_PI, EPSILON, CORNER, CORNERS, LEFT, RIGHT, TOP, CENTER, BOTTOM, BASELINE, RADIUS, DEGREES, RADIANS, POINTS, LINES, TRIANGLES, TRIANGLE_STRIP, TRIANGLE_FAN, QUADS, QUAD_STRIP, CLOSE, ROUND, PROJECT, SQUARE, BEVEL, MITER, RGB, HSB, NATIVE, canvas, Color, PerlinNoise, PRNG, vec3, ctx, size, angleMode, noLoop, loop, frameRate, min, max, floor, round, ceil, abs, constrain, sq, sqrt, pow, sin, cos, tan, asin, acos, atan, atan2, log, random, dist, map, lerp, radians, degrees, color, lerpColor, fill, stroke, strokeWeight, strokeCap, strokeJoin, noStroke, noFill, beginShape, vertex, curveVertex, bezierVertex, bezierPoint, bezierTangent, splineTightness, splineVertex, splinePoint, splineTangent, lerpSpline, endShape, spline, snip, getColor, imageMode, image, loadImage, font, textSize, textAlign, textWidth, textAscent, textDescent, textLeading, text, background, point, line, rectMode, rect, triangle, quad, arc, circle, ellipseMode, ellipse, bezier, get, pushMatrix, popMatrix, resetMatrix, scale, translate, rotate, loadPixels, updatePixels, colorMode, enableContextMenu, millis, second, minute, hour, day, month, year, smooth, nosmooth, createGraphics, getProperties } = dl;
+const { THRESHOLD, GRAYSCALE, OPACITY, INVERT, POSTERIZE, BLUR, ERODE, DILATE, MEDIAN_CUT, BRIGHTNESS, HUE_ROTATE, SATURATE, CONTRAST, SEPIA, filter } = dl;
+const { Touch } = dl;
+const println = console.log;
+
+${resetCode}
+
+// vvvvv USER SUPPLIED CODE vvvvv
+${code}
+// ^^^^^ USER SUPPLIED CODE ^^^^^
+
+if (typeof draw !== "undefined") dl.draw = draw;
+if (typeof keyPressed !== "undefined") dl.keyPressed = keyPressed;
+if (typeof keyReleased !== "undefined") dl.keyReleased = keyReleased;
+if (typeof mousePressed !== "undefined") dl.mousePressed = mousePressed;
+if (typeof mouseReleased !== "undefined") dl.mouseReleased = mouseReleased;
+if (typeof mouseDragged !== "undefined") dl.mouseDragged = mouseDragged;
+if (typeof mouseMoved !== "undefined") dl.mouseMoved = mouseMoved;
+        `;
+    }
+
+    function teardownRuntime() {
+        // clear old intervals
+        for (let i = 0; i < intervals.length; i++) {
+            clearInterval(intervals[i]);
+        }
+        intervals = [];
+
+        // cancel old animation frames
+        cancelAnimationFrame(animeFrameReq);
+        
+        // delete old Drawlite instances
+        for (let i = 0; i < Drawlite.instances.length; i++) {
+            const inst = Drawlite.instances[i];
+            if (inst && typeof inst.noLoop === "function") {
+                inst.noLoop();
+            }
+        }
+        Drawlite.instances.length = 0;
+    }
+
+    function createDrawliteInstance(width, height) {
+        liveOutputContainer.innerHTML = "";
+        liveOutputCanvas = document.createElement("canvas");
+        liveOutputContainer.append(liveOutputCanvas);
+        liveOutputCanvas.width = width;
+        liveOutputCanvas.height = height;
+        Process.dl = Drawlite(liveOutputCanvas);
+        return Process.dl;
+    }
+
+    window.addEventListener("message", event => {
+        const msg = event.data;
+
+        if (msg === "ping") {
+            window.top.postMessage({
+                "sender": "sandbox"
+            }, "*");
+            return;
+        }
+
+        if (msg === "thumbnail") {
+            sendThumnailFromCanvas(liveOutputCanvas);
+            return;
+        }
+
+        if (msg.event === "eval") {
+            let code = msg.data;
+            const isExpression = checkIsExpression(code);
+            if (!isExpression) {
+                code = preprocessJS(code, {
+                    PJS: false,
+                    loopProtect: true,
+                    topScope: true
+                });
+                code = generateCode(Process.width, Process.height, code, true);
+            } else if (Process.dl) {
+                code = rewriteExpressionForRepl(code, Process.dl, "dl");
+            }
+
+            let res = undefined;
+            try {
+                res = eval(code);
+            } catch (err) {
+                console.error(err);
+            }
+            window.top.postMessage({
+                "sender": "sandbox",
+                "event": "evalResult",
+                data: isExpression ? serializeObject([res]) : null
+            }, "*");
+            return;
+        }
+
+        warningsBox.innerHTML = "";
+
+        let files = msg.files;
+
+        if (!files) {
+            // something is making post messages to the sandbox and it's not the main webpage
+            // could be a browser extension. But we just ignore them.
+            return;
+        }
+
+        const syntaxErrors = lintSandboxJsFiles(linter, files);
+
+        if (syntaxErrors.length > 0) {
+            reportSandboxJsSyntaxErrors(syntaxErrors, files);
+        } else {
+            teardownRuntime();
+
+            Process.width = msg.width;
+            Process.height = msg.height;
+            Process.sourceCode = files["index.js"] || "";
+
+            createDrawliteInstance(Process.width, Process.height);
+
+            let code = Process.sourceCode;
+            try {
+                code = preprocessJS(Process.sourceCode, {
+                    PJS: false,
+                    loopProtect: true,
+                    topScope: true
+                });
+            } catch (err) {
+                console.error(err);
+            }
+
+            try {
+                eval(generateCode(Process.width, Process.height, code));
+            } catch (err) {
+                console.log(err);
+                createWarning(err);
+            }
+        }
+    });
+}
+    </script>
+
+</body>
+</html>

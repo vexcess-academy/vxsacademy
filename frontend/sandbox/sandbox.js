@@ -127,6 +127,53 @@ function createWarning(txt) {
     }, "*");
 }
 
+const SANDBOX_JS_LINT_OPTIONS = {
+    rules: {}
+};
+
+function isLegacyOctalLintError(err) {
+    if (!err || typeof err.message !== "string") {
+        return false;
+    }
+    const msg = err.message;
+    return msg.includes("Invalid number") || msg.includes("Octal literal");
+}
+
+function lintSandboxJsFiles(linter, files) {
+    const syntaxErrors = [];
+    for (const fileName in files) {
+        if (!fileName.toLowerCase().endsWith(".js")) {
+            continue;
+        }
+        const code = files[fileName];
+        const errors = linter.verify(code, SANDBOX_JS_LINT_OPTIONS);
+        for (let i = 0; i < errors.length; i++) {
+            const err = errors[i];
+            if (isLegacyOctalLintError(err)) {
+                const line = err.line || "?";
+                console.log(`Warning (${fileName}:${line}): ${err.message} — program will still run; check whether a leading-zero number was meant as decimal.`);
+                continue;
+            }
+            err.sourceFileName = fileName;
+            syntaxErrors.push(err);
+        }
+    }
+    return syntaxErrors;
+}
+
+function reportSandboxJsSyntaxErrors(syntaxErrors, files, limit = 5) {
+    for (let i = 0; i < Math.min(syntaxErrors.length, limit); i++) {
+        const err = syntaxErrors[i];
+        let evidence = files[err.sourceFileName].split("\n").slice(err.line - 1, err.endLine ?? err.line);
+        if (evidence.length === 1) {
+            evidence = evidence[0].slice(err.column, err.endColumn);
+        } else {
+            evidence = evidence.join("\n");
+        }
+        createWarning(err.message + " on line " + err.line + "\n `" + evidence + "`");
+    }
+}
+
 // code pre-processor
 function findScopeEnd(code) {
     let i = 1, 
@@ -316,6 +363,65 @@ function preprocessJS(code, options) {
     }
 
     return topScope ? (catchStr1 + code + catchStr2) : code;
+}
+
+function checkIsExpression(str) {
+    let idx = str.indexOf("(");
+    if (idx === -1) {
+        return true;
+    }
+    let count = 1;
+    let hitZero = false;
+    for (let i = idx + 1; i < str.length; i++) {
+        if (str[i] === "(") {
+            count++;
+        } else if (str[i] === ")") {
+            if (hitZero) {
+                return false;
+            }
+            count--;
+            if (count === 0) {
+                hitZero = true;
+            }
+        }
+    }
+    return true;
+}
+
+function rewriteExpressionForRepl(code, gfxInst, instType) {
+    let keys = Object.keys(gfxInst).sort((a, b) => b.length - a.length);
+    let toks = code.split(" ").map(sub => {
+        return sub.split(",").map(sub2 => {
+            return sub2.split("(").map(sub3 => {
+                for (let i = 0; i < keys.length; i++) {
+                    let prop = keys[i];
+                    if (sub3.includes(prop)) {
+                        if (!sub3.includes(".")) {
+                            sub3 = sub3.replace(prop, `Process.${instType}.` + prop);
+                            break;
+                        } else if (!sub3.startsWith(`Process.${instType}.`)) {
+                            // Sketch vars now live on the Processing instance, so
+                            // dotted REPL reads like wires.length must be rewritten too.
+                            // Keep scanning when this key is only a substring of a later segment
+                            // such as "length" inside "wires.length".
+                            const ident = sub3.split(".")[0];
+                            if (ident === prop) {
+                                sub3 = `Process.${instType}.` + sub3;
+                                break;
+                            }
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                return sub3;
+            });
+        });
+    });
+
+    toks = toks.map(sub => sub.map(sub2 => sub2.join("(")));
+    toks = toks.map(sub => sub.join(","));
+    return toks.join(" ");
 }
 
 // Incomplete ES6 class to ES5 prototype converter for VExcess' exec env

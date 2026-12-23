@@ -55,6 +55,9 @@ const starterFiles = {
     pjs: {
         "index.js": "// Processing.js"
     },
+    drawlite: {
+        "index.js": "// Processing.js"
+    },
     python: {
         "main.py": "# Python"
     },

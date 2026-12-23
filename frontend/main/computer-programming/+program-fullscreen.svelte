@@ -47,7 +47,7 @@
         switch (programData.type) {
             case "webpage":
                 return programData.files["index.html"];
-            case "pjs":
+            case "pjs": case "drawlite":
                 return programData.files["index.js"];
             case "java":
                 return programData.files["Main.java"];

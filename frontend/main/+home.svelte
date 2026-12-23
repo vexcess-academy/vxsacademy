@@ -3,6 +3,7 @@
         // endpoint, image, label
         ["webpage", "html", "Webpage"],
         ["pjs", "pjs", "Processing JS"],
+        ["drawlite", "drawlite", "Drawlite"],
         ["python", "python", "Python"],
         ["glsl", "glsl", "GLSL"],
         ["rust", "rust", "Rust"],
@@ -57,6 +58,7 @@
     const envStatuses = [
         ["Webpage", "functional; code preprocessor may need debugging"],
         ["Processing JS", "functional;"],
+        ["Drawlite", "functional;"],
         ["Python", "functional; little to no support for importing libraries or multiple files"],
         ["GLSL", "functional;"],
         ["Rust", "functional;"],

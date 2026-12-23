@@ -625,6 +625,17 @@
     More minor bug fixes;
 </p>
 
+<h2>12/21/26</h2>
+<p>
+    Styling changes;
+</p>
+
+<h2>12/22/26</h2>
+<p>
+    Add Drawlite env;
+    Allow octal numbers in programs (but with a warning);
+</p>
+
 <h2>TODO</h2>
 <p>
     TODO: Implement sandbox unload detection;

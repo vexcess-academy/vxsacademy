@@ -81,7 +81,7 @@ typeof data['height'] === "number" &&
 typeof data['title'] === "string") {
         
         // Check if program is a valid type
-        var validTypes = ["webpage", "pjs", "python", "glsl", "jitlang", "cpp", "java", "zig", "rust"];
+        var validTypes = ["webpage", "pjs", "python", "glsl", "jitlang", "cpp", "java", "zig", "rust", "drawlite"];
         if (!validTypes.includes(data['type'])) {
             return e + "invalid project type";
         }

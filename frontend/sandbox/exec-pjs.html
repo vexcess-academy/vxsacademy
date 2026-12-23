@@ -397,30 +397,6 @@ let runStartInterval = setInterval(function() {
         }
         
         if (msg.event === "eval") {
-            function checkIsExpression(str) {
-                let idx = str.indexOf("(");
-                if (idx === -1) {
-                    return true;
-                } else {
-                    let count = 1;
-                    let hitZero = false;
-                    for (let i = idx + 1; i < str.length; i++) {
-                        if (str[i] === "(") {
-                            count++;
-                        } else if (str[i] === ")") {
-                            if (hitZero) {
-                                return false;
-                            }
-                            count--;
-                            if (count === 0) {
-                                hitZero = true;
-                            }
-                        }
-                    }
-                    return true;
-                }
-            }
-
             let code = msg.data;
             const isExpression = checkIsExpression(code);
             if (!isExpression) {
@@ -434,39 +410,7 @@ let runStartInterval = setInterval(function() {
                 }
                 code = generateCode(Process.width, Process.height, code, true);
             } else {
-                let keys = Object.keys(Process.processingInstance).sort((a, b) => b.length - a.length);
-                let toks = code.split(" ").map(sub => {
-                    return sub.split(",").map(sub2 => {
-                        return sub2.split("(").map(sub3 => {
-                            for (let i = 0; i < keys.length; i++) {
-                                let prop = keys[i];
-                                if (sub3.includes(prop)) {
-                                    if (!sub3.includes(".")) {
-                                        sub3 = sub3.replace(prop, "Process.processingInstance." + prop);
-                                        break;
-                                    } else if (!sub3.startsWith("Process.processingInstance.")) {
-                                        // Sketch vars now live on the Processing instance, so
-                                        // dotted REPL reads like wires.length must be rewritten too.
-                                        // Keep scanning when this key is only a substring of a later segment
-                                        // such as "length" inside "wires.length".
-                                        const ident = sub3.split(".")[0];
-                                        if (ident === prop) {
-                                            sub3 = "Process.processingInstance." + sub3;
-                                            break;
-                                        }
-                                    } else {
-                                        break;
-                                    }
-                                }
-                            }
-                            return sub3;
-                        });
-                    })
-                });
-                
-                toks = toks.map(sub => sub.map(sub2 => sub2.join("(")));
-                toks = toks.map(sub => sub.join(","));
-                code = toks.join(" ");
+                code = rewriteExpressionForRepl(code, Process.processingInstance, "processingInstance");
             }
 
             let res = undefined;
@@ -493,51 +437,10 @@ let runStartInterval = setInterval(function() {
             return;
         }
 
-        // lint code
-        let syntaxErrors = [];
-        for (let fileName in files) {
-            if (fileName.toLowerCase().endsWith(".js")) {
-                const errors = linter.verify(files[fileName], {
-                    rules: {
-
-                    }
-                });
-                for (let i = 0; i < errors.length; i++) {
-                    errors[i].sourceFileName = fileName;
-                    syntaxErrors.push(errors[i]);
-                }
-                // if(0){} required to bypass JSHINT bug
-                // JSHINT("// jshint -W082\n// jshint -W079\n//jshint -W080\nif(0){}\n" + files["index.js"], {
-                //     esversion: 11,
-                //     moz: true,
-                //     asi: true,
-                //     boss: true,
-                //     eqnull: true,
-                //     evil: true,
-                //     expr: true,
-                //     funcscope: true,
-                //     loopfunc: true,
-                //     proto: true,
-                //     supernew: true,
-                //     withstmt: true,
-                //     browser: true,
-                //     devel: true,
-                //     shadow: true
-                // }, {});
-            }
-        }
+        const syntaxErrors = lintSandboxJsFiles(linter, files);
 
         if (syntaxErrors.length > 0) {
-            for (let i = 0; i < Math.min(syntaxErrors.length, 5); i++) {
-                const err = syntaxErrors[i];
-                let evidence = files[err.sourceFileName].split("\n").slice(err.line - 1, err.endLine ?? err.line);
-                if (evidence.length === 1) {
-                    evidence = evidence[0].slice(err.column, err.endColumn);
-                } else {
-                    evidence = evidence.join("\n");
-                }
-                createWarning(err.message + " on line " + err.line + "\n `" + evidence + "`");
-            }
+            reportSandboxJsSyntaxErrors(syntaxErrors, files);
         } else {
             if (Process.processingInstance) {
                 // clear old intervals
