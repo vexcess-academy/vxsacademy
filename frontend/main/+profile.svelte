@@ -311,37 +311,32 @@
         "transparent": ["None", 1],
     };
 
-    let profileData = null;
-    let loadedProjects = [];
-    let loadedDiscussions = [];
-    let isOwner = false;
+    let profileData = $state(null);
+    let loadedProjects = $state([]);
+    let loadedDiscussions = $state([]);
+    let isOwner = $state(false);
 
     // settings states
-    let isSettingsOpen = false;
-    let settingsMode = ""; // 'text', 'avatar', 'background'
-    let currSelectedImage = "";
+    let isSettingsOpen = $state(false);
+    let settingsMode = $state(""); // 'text', 'avatar', 'background'
+    let currSelectedImage = $state("");
     
     // settings inputs
-    let editNickname = "";
-    let editUsername = "";
-    let editBio = "";
-    let editLocation = "undefined";
+    let editNickname = $state("");
+    let editUsername = $state("");
+    let editBio = $state("");
+    let editLocation = $state("undefined");
 
     // searchable dropdown state
-    let isLocationDropdownOpen = false;
-    let locationSearch = "";
+    let isLocationDropdownOpen = $state(false);
+    let locationSearch = $state("");
 
-    $: filteredLocations = locations.filter((loc) =>
+    const filteredLocations = $derived(locations.filter((loc) =>
         loc.toLowerCase().replaceAll(".", "").includes(locationSearch.toLowerCase().replaceAll(".", ""))
-    );
+    ));
 
     // dropdown navigation state
-    let highlightedIndex = -1;
-
-    // Reset highlight when filtering changes
-    $: if (filteredLocations) {
-        highlightedIndex = -1;
-    }
+    let highlightedIndex = $state(-1);
 
     function selectLocation(loc) {
         editLocation = loc;
@@ -392,10 +387,10 @@
     }
 
     // reactive states
-    $: isDarkText = profileData && backgrounds[profileData.background] && backgrounds[profileData.background][1] === 1;
-    $: textClr = isDarkText ? "black" : "white";
-    $: shadowClr = isDarkText ? "white" : "black";
-    $: bgExtension = profileData?.background === "transparent" ? ".png" : ".jpg";
+    const isDarkText = $derived(profileData && backgrounds[profileData.background] && backgrounds[profileData.background][1] === 1);
+    const textClr = $derived(isDarkText ? "black" : "white");
+    const shadowClr = $derived(isDarkText ? "white" : "black");
+    const bgExtension = $derived(profileData?.background === "transparent" ? ".png" : ".jpg");
 
     function sumOf(arr, ofFn) {
         let sum = 0;
@@ -405,11 +400,11 @@
         return sum;
     }
 
-    $: likesReceived = "...";
-    $: forksReceived = "...";
-    $: forksCount = "...";
-    $: avgLikes = "...";
-    $: avgForks = "...";
+    let likesReceived = $state("...");
+    let forksReceived = $state("...");
+    let forksCount = $state("...");
+    let avgLikes = $state("...");
+    let avgForks = $state("...");
 
     async function loadProjects() {
         if (profileData?.projects?.length > 0) {
@@ -502,6 +497,7 @@
             editLocation = profileData.location || "undefined";
             locationSearch = editLocation;
             isLocationDropdownOpen = false;
+            highlightedIndex = -1;
         } else if (mode === 'avatar') {
             currSelectedImage = profileData.avatar;
         } else if (mode === 'background') {
@@ -567,11 +563,11 @@
         <div id="profile-about-container">
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div id="profile-img" on:click={() => isOwner && openSettings('avatar')} style="cursor: {isOwner ? 'pointer' : 'default'}">
+            <div id="profile-img" onclick={() => isOwner && openSettings('avatar')} style="cursor: {isOwner ? 'pointer' : 'default'}">
                 <img 
                     src="/CDN/images/avatars/{profileData.avatar}.png" 
                     alt="profile avatar"
-                    on:load={(e) => {
+                    onload={(e) => {
                         const img = e.target;
                         if (img.naturalWidth > img.naturalHeight) {
                             img.style.width = '90px';
@@ -589,7 +585,7 @@
             
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <!-- svelte-ignore a11y_no_static_element_interactions -->
-            <div id="profile-about-text-container" on:click={() => isOwner && openSettings('text')} style="cursor: {isOwner ? 'pointer' : 'default'}">
+            <div id="profile-about-text-container" onclick={() => isOwner && openSettings('text')} style="cursor: {isOwner ? 'pointer' : 'default'}">
                 <strong id="profile-nickname" style="color: {textClr}; text-shadow: 0px 0px 8px {shadowClr};">{profileData.nickname}</strong>
                 <strong id="profile-username">@{profileData.username}</strong>
                 <span id="profile-id" style="color: {textClr}; text-shadow: 0px 0px 8px {shadowClr};">({profileData.id})</span>
@@ -601,11 +597,11 @@
 
             <div class="header-controls">
                 {#if isOwner}
-                    <button class="button" on:click={() => openSettings('background')}>Change Background</button>
+                    <button class="button" onclick={() => openSettings('background')}>Change Background</button>
 
                     <div class="theme-selector">
                         <label for="theme-select">Theme:</label>
-                        <select id="theme-select" bind:value={window.savedTheme} on:change={handleThemeChange}>
+                        <select id="theme-select" bind:value={window.savedTheme} onchange={handleThemeChange}>
                             <option value="default">Default (System)</option>
                             <option value="light">Light</option>
                             <option value="dark">Dark</option>
@@ -709,7 +705,7 @@
 {#if isSettingsOpen}
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div id="page-darken" on:click={() => isSettingsOpen = false}></div>
+    <div id="page-darken" onclick={() => isSettingsOpen = false}></div>
     <div id="profile-settings">
         <h1>
             {#if settingsMode === 'text'}Profile Information
@@ -747,9 +743,12 @@
                         <input 
                             type="text" 
                             bind:value={locationSearch} 
-                            on:focus={() => isLocationDropdownOpen = true}
-                            on:input={() => isLocationDropdownOpen = true}
-                            on:keydown={handleKeydown}
+                            onfocus={() => isLocationDropdownOpen = true}
+                            oninput={() => {
+                                isLocationDropdownOpen = true;
+                                highlightedIndex = -1;
+                            }}
+                            onkeydown={handleKeydown}
                             placeholder="Search location..."
                         />
                         {#if isLocationDropdownOpen}
@@ -758,10 +757,9 @@
                                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                                     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
                                     <li 
-                                        class:selected={loc === editLocation}
-                                        class:highlighted={i === highlightedIndex}
-                                        on:mouseenter={() => highlightedIndex = i}
-                                        on:click={() => selectLocation(loc)}
+                                        class={{ selected: loc === editLocation, highlighted: i === highlightedIndex }}
+                                        onmouseenter={() => highlightedIndex = i}
+                                        onclick={() => selectLocation(loc)}
                                     >
                                         {loc}
                                     </li>
@@ -779,7 +777,7 @@
                     {#each Object.entries(avatars) as [key, name]}
                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                         <!-- svelte-ignore a11y_no_static_element_interactions -->
-                        <div class="avatar-box {currSelectedImage === key ? 'selected' : ''}" on:click={() => currSelectedImage = key}>
+                        <div class={["avatar-box", currSelectedImage === key && "selected"]} onclick={() => currSelectedImage = key}>
                             <img src="/CDN/images/avatars/{key}.png" height="80" alt="{name}">
                             <br><span>{name}</span>
                         </div>
@@ -791,7 +789,7 @@
                     {#each Object.entries(backgrounds) as [key, info]}
                         <!-- svelte-ignore a11y_click_events_have_key_events -->
                         <!-- svelte-ignore a11y_no_static_element_interactions -->
-                        <div class="background-box {currSelectedImage === key ? 'selected' : ''}" on:click={() => currSelectedImage = key}>
+                        <div class={["background-box", currSelectedImage === key && "selected"]} onclick={() => currSelectedImage = key}>
                             <img src="/CDN/images/backgrounds/{key}{key === 'transparent' ? '.png' : '.jpg'}" style="width: 100%;" alt="{info[0]}">
                             <br><span>{info[0]}</span>
                         </div>
@@ -802,8 +800,8 @@
 
         <hr />
         <div class="modal-actions">
-            <button class="button" on:click={() => isSettingsOpen = false}>Cancel</button>
-            <button class="button" on:click={saveSettings}>Save</button>
+            <button class="button" onclick={() => isSettingsOpen = false}>Cancel</button>
+            <button class="button" onclick={saveSettings}>Save</button>
         </div>
     </div>
 {/if}

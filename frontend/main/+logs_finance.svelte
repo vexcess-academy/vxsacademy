@@ -20,21 +20,22 @@
         
     ];
 
-    let total = 0;
-    let rowDatas = [];
-    finances.forEach(row => {
+    const rowDatas = [];
+    let sum = 0;
+    for (const row of finances) {
         let amt = row[2];
         if (row[0] === "BUY") {
             amt = -amt;
         }
-        total += amt;
+        sum += amt;
 
         rowDatas.push({
             action: row[0],
             description: row[1],
             cost: amt > 0 ? "+" + amt.toFixed(2) : amt.toFixed(2)
         });
-    });
+    }
+    const total = sum;
 
 </script>
 

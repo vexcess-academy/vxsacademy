@@ -95,7 +95,7 @@
     }
 </script>
 
-<div class="post" class:thread-reply={isReply} id={"discussion-" + post.id}>
+<div class={["post", isReply && "thread-reply"]} id={"discussion-" + post.id}>
     <div>
         <span class="avatar-wrapper">
             <img src={post.avatar} alt="User avatar" class="avatar">
@@ -134,9 +134,8 @@
                     </button>
                 {/if}
                 <button
-                    class="vote-btn like"
+                    class={["vote-btn", "like", post.userVote === "like" && "voted"]}
                     type="button"
-                    class:voted={post.userVote === "like"}
                     disabled={!canInteract || votePendingId === post.id}
                     onclick={() => onVote?.(post, "like")}
                     aria-label="Like"
@@ -145,9 +144,8 @@
                 </button>
                 <span class="vote-count">{post.likeCount}</span>
                 <button
-                    class="vote-btn dislike"
+                    class={["vote-btn", "dislike", post.userVote === "dislike" && "voted"]}
                     type="button"
-                    class:voted={post.userVote === "dislike"}
                     disabled={!canInteract || votePendingId === post.id}
                     onclick={() => onVote?.(post, "dislike")}
                     aria-label="Dislike"

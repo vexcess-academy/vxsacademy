@@ -16,7 +16,7 @@
     <h2>Appearance</h2>
     <div class="theme-selector">
         <label for="theme-select">Theme:</label>
-        <select id="theme-select" bind:value={window.savedTheme} on:change={handleThemeChange}>
+        <select id="theme-select" bind:value={window.savedTheme} onchange={handleThemeChange}>
             <option value="default">Default (System)</option>
             <option value="light">Light</option>
             <option value="dark">Dark</option>

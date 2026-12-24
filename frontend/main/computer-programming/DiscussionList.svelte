@@ -549,8 +549,8 @@
 
     {#if !ka}
         <div class="discussion-sort-bar">
-            <button class="list-tab-btn" class:selected={discussionSort === "top"} type="button" onclick={() => changeDiscussionSort("top")}>Top</button>
-            <button class="list-tab-btn" class:selected={discussionSort === "recent"} type="button" onclick={() => changeDiscussionSort("recent")}>Recent</button>
+            <button class={["list-tab-btn", discussionSort === "top" && "selected"]} type="button" onclick={() => changeDiscussionSort("top")}>Top</button>
+            <button class={["list-tab-btn", discussionSort === "recent" && "selected"]} type="button" onclick={() => changeDiscussionSort("recent")}>Recent</button>
             {#if loadingAll}
                 <span class="discussion-sort-hint">Loading all comments…</span>
             {/if}
@@ -558,7 +558,7 @@
     {/if}
 
     {#each displayIds as id (id)}
-        {@const post = topLevelPost(id)}
+        {const post = $derived(topLevelPost(id))}
         {#if post}
             <div class="discussion-thread">
                 <DiscussionPost

@@ -225,8 +225,7 @@
 <div id="tab-bar">
     {#each tabs as name, index}
         <button
-            class="tab-tab"
-            class:tab-tab-selected={selectedTab === index}
+            class={["tab-tab", selectedTab === index && "tab-tab-selected"]}
             type="button"
             onclick={() => selectedTab = index}
         >{name}</button>
@@ -266,8 +265,8 @@
     <div class="tab-page" style:display={selectedTab === 1 ? "block" : "none"}>
         <h1 style="margin-top: 32px;">Forks</h1>
         <div style="margin-top: -40px; text-align: right;">
-            <button class="list-tab-btn" class:selected={forksSort === "top"} type="button" onclick={() => changeForksSort("top")}>Top</button>
-            <button class="list-tab-btn" class:selected={forksSort === "recent"} type="button" onclick={() => changeForksSort("recent")}>Recent</button>
+            <button class={["list-tab-btn", forksSort === "top" && "selected"]} type="button" onclick={() => changeForksSort("top")}>Top</button>
+            <button class={["list-tab-btn", forksSort === "recent" && "selected"]} type="button" onclick={() => changeForksSort("recent")}>Recent</button>
         </div>
 
         <div style="height: 2px; background-color: rgb(200, 200, 200); margin-bottom: 20px; margin-top: 20px;"></div>

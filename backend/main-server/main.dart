@@ -111,6 +111,26 @@ Future<int> useTree(String path, Map<String, dynamic> tree, Map<String, dynamic>
     return status;
 }
 
+const _requestsLogMaxBytes = 1024 * 1024 * 4;
+
+Future<void> drainRequestsLog(IO.File requestsLog, Stream<String> lines) async {
+    await for (final line in lines) {
+        try {
+            await requestsLog.writeAsString(line, mode: IO.FileMode.append);
+            if (requestsLog.lengthSync() > _requestsLogMaxBytes) {
+                final fileLines = await requestsLog.readAsLines();
+                final maxLines = (fileLines.length / 2).round();
+                if (fileLines.length > maxLines) {
+                    final trimmed = fileLines.sublist(fileLines.length - maxLines);
+                    await requestsLog.writeAsString("${trimmed.join('\n')}\n");
+                }
+            }
+        } catch (_) {
+            // Request logging must not affect serving or journalctl noise.
+        }
+    }
+}
+
 void handleServerRequest(HttpRequest request, HttpResponse response) async {
     final headers = request.headers;
 
@@ -396,17 +416,10 @@ void main() async {
         final requestsLog = await openFile("requests.log", elevatedPermissions: true);
         if (requestsLog != null) {
             requestsLog.createSync();
+            final requestLogLines = StreamController<String>();
+            unawaited(drainRequestsLog(requestsLog, requestLogLines.stream));
             await for (HttpRequest request in server) {
-                requestsLog.writeAsString("${DateTime.now().millisecondsSinceEpoch.toString()} Request: ${request.method} ${request.uri.path}\n", mode: IO.FileMode.append);
-                if (requestsLog.lengthSync() > 1024 * 1024 * 4) {
-                    List<String> lines = await requestsLog.readAsLines();
-                    int maxLines = (lines.length / 2).round();
-                    if (lines.length > maxLines) {
-                        final trimmedLines = lines.sublist(lines.length - maxLines);
-                        await requestsLog.writeAsString(trimmedLines.join('\n'));
-                        print('Log file trimmed to the last $maxLines lines.');
-                    }
-                }
+                requestLogLines.add("${DateTime.now().millisecondsSinceEpoch} Request: ${request.method} ${request.uri.path}\n");
                 handleServerRequest(request, request.response);
             }
         } else {

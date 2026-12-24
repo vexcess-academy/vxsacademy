@@ -1401,7 +1401,7 @@ final routeTree_API = {
                 if (programData == null) continue;
 
                 final author = programData["author"];
-                cards.add({
+                cards.add(castDocumentToDartTypes({
                     "id": programData["id"],
                     "title": programData["title"] ?? "Program",
                     "type": programData["type"] ?? "pjs",
@@ -1415,7 +1415,7 @@ final routeTree_API = {
                           }
                         : { "id": "", "nickname": "Unknown" },
                     "isKA": isKAProgram,
-                });
+                }));
             }
 
             out.add(bytesOf(json.encode(cards)));

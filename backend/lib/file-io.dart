@@ -17,7 +17,7 @@ IO.File? resolveProjectFile(String path, {bool elevatedPermissions=false}) {
 
     final file = IO.File(path);
     final absFilePath = Path.normalize(file.absolute.path);
-    print("Reading: $absFilePath");
+    // print("Reading: $absFilePath");
 
     if (absFilePath.startsWith(absProjectPath)) {
         bool approved = false;
