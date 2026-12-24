@@ -394,8 +394,9 @@ void main() async {
     // listen for requests
     try {
         final requestsLog = await openFile("requests.log", elevatedPermissions: true);
-        await for (HttpRequest request in server) {
-            if (requestsLog != null) {
+        if (requestsLog != null) {
+            requestsLog.createSync();
+            await for (HttpRequest request in server) {
                 requestsLog.writeAsString("${DateTime.now().millisecondsSinceEpoch.toString()} Request: ${request.method} ${request.uri.path}\n", mode: IO.FileMode.append);
                 if (requestsLog.lengthSync() > 1024 * 1024 * 4) {
                     List<String> lines = await requestsLog.readAsLines();
@@ -406,8 +407,10 @@ void main() async {
                         print('Log file trimmed to the last $maxLines lines.');
                     }
                 }
+                handleServerRequest(request, request.response);
             }
-            handleServerRequest(request, request.response);
+        } else {
+            throw "Failed to open requests.log";
         }
     } catch (e) {
         print('Error starting server: $e');

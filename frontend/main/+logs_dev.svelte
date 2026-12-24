@@ -636,6 +636,11 @@
     Allow octal numbers in programs (but with a warning);
 </p>
 
+<h2>12/23/26</h2>
+<p>
+    Add program previews in messages with links;
+</p>
+
 <h2>TODO</h2>
 <p>
     TODO: Implement sandbox unload detection;

@@ -4,6 +4,7 @@ import 'dart:io' as IO;
 import 'dart:math' as Math;
 
 import 'package:http/http.dart' as HTTP;
+import 'package:mongo_dart/mongo_dart.dart' as Mongo;
 import 'package:bson/bson.dart';
 import 'package:fixnum/fixnum.dart';
 
@@ -1372,6 +1373,52 @@ final routeTree_API = {
             }
 
             out.add(bytesOf(json.encode(sublistClone)));
+        },
+        "programCards?": (AP path, AO out, AD data) async {
+            final query = parseQuery("?" + path);
+            final idsParam = query["ids"]?.toString();
+            if (idsParam == null || idsParam.trim().isEmpty) {
+                out.write("error: 400");
+                return;
+            }
+
+            List<String> ids = idsParam.split(",").map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+            if (ids.length > 2) {
+                ids = ids.sublist(0, 2);
+            }
+
+            List<Map<String, dynamic>> cards = [];
+            for (final id in ids) {
+                final isKAProgram = id.startsWith("KA_") && id.length != 14;
+                Map<String, dynamic>? programData;
+                if (isKAProgram) {
+                    programData = await getKAProgram(id);
+                } else {
+                    programData = await programs.findOne(Mongo.where.eq("id", id).fields([
+                        "id", "title", "type", "likeCount", "forkCount", "created", "author", "likes",
+                    ]));
+                }
+                if (programData == null) continue;
+
+                final author = programData["author"];
+                cards.add({
+                    "id": programData["id"],
+                    "title": programData["title"] ?? "Program",
+                    "type": programData["type"] ?? "pjs",
+                    "likeCount": programData["likeCount"] ?? (programData["likes"] is List ? (programData["likes"] as List).length : 0),
+                    "forkCount": programData["forkCount"] ?? 0,
+                    "created": programData["created"] ?? 0,
+                    "author": author is Map
+                        ? {
+                            "id": author["id"] ?? "",
+                            "nickname": author["nickname"] ?? "Unknown",
+                          }
+                        : { "id": "", "nickname": "Unknown" },
+                    "isKA": isKAProgram,
+                });
+            }
+
+            out.add(bytesOf(json.encode(cards)));
         },
         "getUserData?": (AP path, AO out, AD data) async {
             var who = parseQuery("?" + path)["who"];

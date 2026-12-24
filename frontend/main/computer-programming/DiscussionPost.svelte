@@ -1,6 +1,7 @@
 <script>
     import { slide } from "svelte/transition";
     import DiscussionPost from "./DiscussionPost.svelte";
+    import DiscussionMessageContent from "./DiscussionMessageContent.svelte";
 
     let {
         post,
@@ -74,6 +75,24 @@
         menuOpen = false;
         onDelete?.(post);
     }
+
+    function messagePermalink() {
+        const programId = window.location.pathname.split("/")[2];
+        const url = new URL(window.location.origin);
+        url.pathname = `/computer-programming/${programId}`;
+        url.search = `?discussion=${post.id}`;
+        return url.toString();
+    }
+
+    async function copyMessageLink() {
+        menuOpen = false;
+        const link = messagePermalink();
+        try {
+            await navigator.clipboard.writeText(link);
+        } catch {
+            window.prompt("Copy link:", link);
+        }
+    }
 </script>
 
 <div class="post" class:thread-reply={isReply} id={"discussion-" + post.id}>
@@ -101,7 +120,7 @@
                 </button>
             </div>
         {:else}
-            <div class="content">{post.content}</div>
+            <DiscussionMessageContent content={post.content} embedPrograms={true} />
             <div class="discussion-stats">
                 {#if !isReply}
                     <button
@@ -137,23 +156,24 @@
                 </button>
                 <div class="discussion-stats-end">
                     <span class="report-btn"><span class="report-icon"></span> Report</span>
-                    {#if canInteract && isAuthor}
-                        <div class="post-menu" bind:this={menuEl}>
-                            <button
-                                class="post-menu-btn"
-                                type="button"
-                                aria-label="Message options"
-                                aria-expanded={menuOpen}
-                                onclick={() => menuOpen = !menuOpen}
-                            >More ▾</button>
-                            {#if menuOpen}
-                                <div class="post-menu-dropdown">
+                    <div class="post-menu" bind:this={menuEl}>
+                        <button
+                            class="post-menu-btn"
+                            type="button"
+                            aria-label="Message options"
+                            aria-expanded={menuOpen}
+                            onclick={() => menuOpen = !menuOpen}
+                        >More ▾</button>
+                        {#if menuOpen}
+                            <div class="post-menu-dropdown">
+                                <button type="button" onclick={copyMessageLink}>Copy link</button>
+                                {#if canInteract && isAuthor}
                                     <button type="button" onclick={startEdit}>Edit</button>
                                     <button type="button" onclick={requestDelete}>Delete</button>
-                                </div>
-                            {/if}
-                        </div>
-                    {/if}
+                                {/if}
+                            </div>
+                        {/if}
+                    </div>
                 </div>
             </div>
         {/if}

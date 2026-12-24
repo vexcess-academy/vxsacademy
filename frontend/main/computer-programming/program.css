@@ -271,6 +271,8 @@
     width: min(720px, 90%);
     margin: 0 auto 28px;
     text-align: left;
+    scroll-margin-top: 120px;
+    scroll-margin-bottom: 48px;
 
     .dicussion-body {
         margin-left: 10px;
@@ -283,18 +285,24 @@
         align-items: center;
     }
     .avatar-wrapper {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 60px;
+        height: 60px;
         border: 2px solid gray;
-        border-radius: 100px;
-        padding: 10px;
-        width: 40px;
+        border-radius: 50%;
+        overflow: hidden;
+        box-sizing: border-box;
         vertical-align: middle;
     }
     .avatar {
-        width: 40px;
-        height: 40px;
+        width: 44px;
+        height: 44px;
+        object-fit: contain;
+        display: block;
         border-radius: 50%;
-        vertical-align: middle;
     }
     .nickname {
         font-weight: 600;

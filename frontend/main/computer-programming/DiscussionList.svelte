@@ -206,6 +206,33 @@
         return found;
     }
 
+    let stopFocusTracking = null;
+
+    function trackFocusedDiscussion(el) {
+        stopFocusTracking?.();
+        el.classList.add("discussion-focus");
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+
+        let idle;
+        const ro = new ResizeObserver(() => {
+            el.scrollIntoView({ behavior: "auto", block: "start" });
+            clearTimeout(idle);
+            idle = setTimeout(() => ro.disconnect(), 400);
+        });
+        ro.observe(el);
+        const hardStop = setTimeout(() => {
+            ro.disconnect();
+            clearTimeout(idle);
+        }, 2500);
+
+        stopFocusTracking = () => {
+            ro.disconnect();
+            clearTimeout(idle);
+            clearTimeout(hardStop);
+            stopFocusTracking = null;
+        };
+    }
+
     async function focusDiscussionFromQuery() {
         const targetId = discussionQueryId();
         if (!targetId) return;
@@ -223,9 +250,7 @@
 
             await tick();
             const el = document.getElementById("discussion-" + targetId);
-            if (!el) return;
-            el.scrollIntoView({ behavior: "smooth", block: "center" });
-            el.classList.add("discussion-focus");
+            if (el) trackFocusedDiscussion(el);
         } catch (err) {
             console.error(err);
         }
@@ -234,6 +259,7 @@
     $effect(() => {
         const id = programData?.id;
         if (!id || loadedFor === id) return;
+        stopFocusTracking?.();
         loadedFor = id;
         posts = [];
         displayIds = [];

@@ -1,5 +1,6 @@
 <script>
     import ProjectIcon from "./ProjectIcon.svelte";
+    import DiscussionMessageContent from "./computer-programming/DiscussionMessageContent.svelte";
     import { onMount } from 'svelte';
     import { timeSince } from "./time-since.js";
 
@@ -686,7 +687,7 @@
                                     <div class="author-wrapper">
                                         <a href="/computer-programming/{discussion.program}" target="_blank" class="post-timestamp">{new Date(discussion.created).toDateString()}</a>
                                     </div>
-                                    <div class="content">{discussion.content}</div>
+                                    <DiscussionMessageContent content={discussion.content} />
                                     <div class="discussion-stats">
                                         <span><img src="/CDN/images/icons/like.svg" style="transform: translate(0px, 1px) scale(1.25);" alt="like"></span>
                                         <span>{discussion.likeCount}</span>
@@ -851,10 +852,6 @@
         .discussion-stats span {
             display: inline-block;
             margin-top: 8px;
-        }
-        .content {
-            text-align: left;
-            margin-bottom: 14px;
         }
     }
 
